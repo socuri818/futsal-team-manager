@@ -1,0 +1,1663 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>풋살팀 매니저</title>
+<style>
+  :root {
+    --bg: #f1f4f1;
+    --surface: #ffffff;
+    --surface-2: #e7ece8;
+    --ink: #0f1712;
+    --muted: #526157;
+    --line: rgba(15, 23, 18, 0.12);
+    --turf: #15803d;
+    --turf-bright: #16a34a;
+    --volt: #84cc16;
+    --turf-soft: rgba(21, 128, 61, 0.12);
+    --amber: #d97706;
+    --amber-soft: rgba(217, 119, 6, 0.14);
+    --red: #dc2626;
+    --red-soft: rgba(220, 38, 38, 0.12);
+    --blue: #2563eb;
+    --blue-soft: rgba(37, 99, 235, 0.12);
+    --purple: #6d28d9;
+    --purple-soft: rgba(109, 40, 217, 0.12);
+    --pitch-bg: #113b22;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #090e0b;
+      --surface: #121a15;
+      --surface-2: #19241d;
+      --ink: #f0f5f1;
+      --muted: #8fa396;
+      --line: rgba(240, 245, 241, 0.12);
+      --turf: #22c55e;
+      --turf-bright: #4ade80;
+      --volt: #a3e635;
+      --turf-soft: rgba(34, 197, 94, 0.16);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.16);
+      --blue: #60a5fa;
+      --blue-soft: rgba(96, 165, 250, 0.16);
+      --purple: #a78bfa;
+      --purple-soft: rgba(167, 139, 250, 0.16);
+      --pitch-bg: #0c2e19;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--ink);
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
+    line-height: 1.42;
+  }
+  .wrap {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 14px 14px calc(92px + env(safe-area-inset-bottom));
+  }
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .crest {
+    width: 44px; height: 44px; border-radius: 11px;
+    background: #0f1712;
+    border: 2px solid var(--volt);
+    color: var(--volt); display: grid; place-items: center;
+    font-size: 20px; flex-shrink: 0; overflow: hidden; cursor: pointer;
+  }
+  .crest svg { width: 100%; height: 100%; display: block; }
+  .brand-text { cursor: pointer; min-width: 0; }
+  .title {
+    font-family: "Do Hyeon", Pretendard, sans-serif;
+    font-size: 23px; letter-spacing: 0.01em; margin: 0;
+  }
+  .sub { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+  .pill-btn {
+    border: 1.5px solid var(--line); background: var(--surface);
+    color: var(--ink); padding: 7px 12px; border-radius: 10px;
+    font-size: 12px; font-weight: 700; cursor: pointer;
+    flex-shrink: 0;
+  }
+  .pill-btn:active { transform: scale(0.97); }
+
+  .tabs {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+    background: var(--surface-2); padding: 4px; border-radius: 12px;
+    margin-bottom: 14px; border: 1px solid var(--line);
+  }
+  .tab {
+    border: 0; background: transparent; color: var(--muted);
+    padding: 10px 4px; border-radius: 9px;
+    font-size: 13px; font-weight: 800; cursor: pointer;
+    transition: background .15s, color .15s; white-space: nowrap;
+  }
+  .tab.active {
+    background: #0f1712; color: var(--volt);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.16);
+  }
+  @media (prefers-color-scheme: dark) {
+    .tab.active { background: var(--turf); color: #07120b; }
+  }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .card {
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 10px; flex-wrap: wrap;
+  }
+  .card-title { font-size: 15px; font-weight: 800; margin: 0; letter-spacing: -0.01em; }
+  .mono {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .match-banner {
+    background: linear-gradient(135deg, #0d1f14 0%, #143d24 100%);
+    color: #fff; border-radius: var(--radius);
+    border-left: 5px solid var(--volt);
+    padding: 16px; margin-bottom: 12px;
+    position: relative; overflow: hidden;
+  }
+  .match-banner::after {
+    content: ""; position: absolute; right: -18px; top: -18px;
+    width: 120px; height: 120px; border-radius: 50%;
+    border: 2px solid rgba(163, 230, 53, 0.20);
+  }
+  .match-kicker {
+    display: inline-block;
+    font-family: "Barlow Condensed", "JetBrains Mono", sans-serif;
+    font-size: 11px; font-weight: 800; letter-spacing: 0.1em;
+    color: #0d1f14; background: var(--volt);
+    padding: 2px 7px; border-radius: 5px; margin-bottom: 6px;
+  }
+  .match-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .match-date { font-size: 12.5px; opacity: 0.9; font-weight: 600; }
+  .match-place {
+    font-family: "Do Hyeon", Pretendard, sans-serif;
+    font-size: 22px; letter-spacing: 0.01em; margin: 2px 0 8px;
+  }
+  .match-meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; }
+  .match-chip {
+    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.16);
+    padding: 3px 9px; border-radius: 7px; font-weight: 600;
+  }
+  .edit-mini {
+    border: 1px solid rgba(163,230,53,0.45); background: rgba(163,230,53,0.14);
+    color: var(--volt); padding: 5px 10px; border-radius: 8px; font-size: 12px;
+    font-weight: 700; cursor: pointer; z-index: 1;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .empty-match {
+    display: none;
+    align-items: center; gap: 14px;
+    padding: 4px 0;
+  }
+  .empty-match.open { display: flex; }
+  .empty-char {
+    width: 84px; height: 84px; flex-shrink: 0;
+    border-radius: 14px; object-fit: cover;
+  }
+  .empty-title {
+    font-family: "Do Hyeon", Pretendard, sans-serif;
+    font-size: 19px; color: #fff; margin-bottom: 3px;
+  }
+  .empty-desc {
+    font-size: 12px; opacity: 0.85; line-height: 1.4; margin-bottom: 8px;
+  }
+  .empty-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .match-place-row {
+    display: flex; align-items: center; gap: 6px; width: 100%;
+  }
+  .match-place-row .inp { min-width: 0; width: 0; }
+  .match-place-row #inMatchPlace { flex: 1.4 1 0; }
+  .match-place-row #inMatchFee { flex: 1 1 0; }
+  .match-place-row .btn-primary { flex-shrink: 0; white-space: nowrap; }
+  .team-setup {
+    display: none;
+    background: var(--surface);
+    border: 1.5px solid var(--turf);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+  .team-setup.open { display: block; }
+  .team-setup-row {
+    display: flex; gap: 8px; align-items: center; margin-top: 8px;
+  }
+  .team-setup-row .inp { flex: 1; min-width: 0; }
+  .team-setup-row .btn-primary { white-space: nowrap; flex-shrink: 0; }
+
+  .stats-3 {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    margin-bottom: 12px;
+  }
+  .stat-box {
+    background: var(--surface); border: 1.5px solid var(--line);
+    border-radius: 12px; padding: 10px 8px; text-align: center;
+  }
+  .stat-num {
+    font-family: "Barlow Condensed", "JetBrains Mono", sans-serif;
+    font-size: 24px; font-weight: 800; line-height: 1.1;
+  }
+  .stat-lbl { font-size: 11px; color: var(--muted); font-weight: 700; margin-top: 3px; }
+  .c-green { color: var(--turf); }
+  .c-amber { color: var(--amber); }
+  .c-red { color: var(--red); }
+
+  .filter-bar {
+    display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 6px;
+  }
+  .f-chip {
+    border: 1.5px solid var(--line); background: var(--surface-2);
+    color: var(--muted); padding: 5px 10px; border-radius: 8px;
+    font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  }
+  .f-chip.active { background: #0f1712; color: var(--volt); border-color: #0f1712; }
+  @media (prefers-color-scheme: dark) {
+    .f-chip.active { background: var(--turf); color: #07120b; border-color: var(--turf); }
+  }
+
+  .member-row {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .member-row:last-child { border-bottom: 0; padding-bottom: 0; }
+  .member-main {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .member-info {
+    display: flex; align-items: center; gap: 10px; min-width: 0;
+    cursor: pointer; flex: 1;
+  }
+  .pos-pill {
+    min-width: 48px; height: 34px; padding: 0 6px; border-radius: 9px;
+    display: grid; place-items: center; font-size: 11px; font-weight: 800;
+    flex-shrink: 0;
+  }
+  .pos-PIVO { background: var(--red-soft); color: var(--red); }
+  .pos-ALA { background: var(--blue-soft); color: var(--blue); }
+  .pos-FIXO { background: var(--turf-soft); color: var(--turf); }
+  .pos-GK { background: var(--amber-soft); color: var(--amber); }
+
+  .m-name { font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .m-sub { font-size: 11px; color: var(--muted); }
+  .badge {
+    font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 5px;
+    background: var(--surface-2); color: var(--muted);
+  }
+  .badge.guest { background: var(--amber-soft); color: var(--amber); }
+  .badge.tier { background: var(--purple-soft); color: var(--purple); }
+
+  .seg {
+    display: inline-flex; background: var(--surface-2);
+    padding: 3px; border-radius: 9px; gap: 2px; flex-shrink: 0;
+  }
+  .seg button {
+    border: 0; background: transparent; color: var(--muted);
+    padding: 5px 9px; border-radius: 7px; font-size: 12px; font-weight: 800;
+    cursor: pointer;
+  }
+  .seg button.on-in { background: var(--turf); color: #fff; }
+  .seg button.on-maybe { background: var(--amber); color: #fff; }
+  .seg button.on-out { background: var(--red); color: #fff; }
+
+  .member-edit {
+    display: none; gap: 6px; flex-wrap: wrap; align-items: center;
+    margin-top: 8px; padding: 8px; background: var(--surface-2); border-radius: 10px;
+  }
+  .member-edit.open { display: flex; }
+
+  .inline-form {
+    display: none; gap: 8px; flex-wrap: wrap;
+    background: var(--surface-2); padding: 10px; border-radius: 12px;
+    margin-top: 10px; margin-bottom: 10px;
+  }
+  .inline-form.open { display: flex; }
+  .inp, .sel {
+    border: 1.5px solid var(--line); background: var(--surface);
+    color: var(--ink); border-radius: 9px; padding: 8px 10px;
+    font-size: 13px; font-family: inherit; font-weight: 600;
+  }
+  .inp { flex: 1 1 120px; min-width: 0; }
+  .btn-primary {
+    border: 0; background: var(--turf); color: #fff;
+    padding: 9px 14px; border-radius: 9px; font-size: 13px; font-weight: 800;
+    cursor: pointer;
+  }
+  .btn-secondary {
+    border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+    padding: 9px 12px; border-radius: 9px; font-size: 13px; font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .ctrl-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;
+  }
+  .ctrl-box {
+    background: var(--surface-2); padding: 8px 10px; border-radius: 10px;
+  }
+  .ctrl-lbl { font-size: 11px; color: var(--muted); font-weight: 800; margin-bottom: 5px; }
+  .pill-seg { display: flex; gap: 4px; }
+  .pill-seg button {
+    flex: 1; border: 0; background: transparent; color: var(--muted);
+    padding: 6px 4px; border-radius: 7px; font-size: 12px; font-weight: 800; cursor: pointer;
+  }
+  .pill-seg button.active {
+    background: #0f1712; color: var(--volt);
+  }
+  @media (prefers-color-scheme: dark) {
+    .pill-seg button.active { background: var(--turf); color: #07120b; }
+  }
+  .format-note {
+    font-size: 12px; color: var(--ink); font-weight: 600; margin-bottom: 10px;
+    background: var(--surface-2); padding: 8px 10px; border-radius: 9px;
+    border-left: 3px solid var(--turf);
+  }
+
+  .pitch-board {
+    background:
+      radial-gradient(circle at 50% 50%, transparent 46px, rgba(255,255,255,0.11) 47px, rgba(255,255,255,0.11) 49px, transparent 50px),
+      linear-gradient(to bottom, transparent calc(50% - 1px), rgba(255,255,255,0.11) calc(50% - 1px), rgba(255,255,255,0.11) calc(50% + 1px), transparent calc(50% + 1px)),
+      var(--pitch-bg);
+    border-radius: var(--radius);
+    padding: 14px; color: #fff;
+    position: relative;
+    border: 2px solid rgba(255,255,255,0.18);
+    margin-bottom: 12px;
+  }
+  .team-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  @media (min-width: 620px) {
+    .team-grid.cols-2 { grid-template-columns: 1fr 1fr; }
+    .team-grid.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+  }
+  .team-card {
+    background: rgba(8, 18, 12, 0.56);
+    border: 1.5px solid rgba(255,255,255,0.20);
+    border-radius: 12px; padding: 12px;
+  }
+  .team-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 4px;
+  }
+  .team-tag { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 14px; }
+  .vest { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+  .v-red { background: #ef4444; }
+  .v-blue { background: #3b82f6; }
+  .v-yellow { background: #facc15; }
+  .team-avg { font-size: 11px; opacity: 0.92; font-weight: 700; }
+  .team-pos-sum {
+    font-size: 10.5px; opacity: 0.82; margin-bottom: 8px; padding-bottom: 6px;
+    border-bottom: 1px solid rgba(255,255,255,0.15);
+  }
+  .player-chip {
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,0.12);
+    border: 1.5px solid transparent;
+    border-radius: 9px; padding: 7px 10px; margin-bottom: 6px;
+    cursor: pointer; font-size: 13px; font-weight: 700;
+  }
+  .player-chip:last-child { margin-bottom: 0; }
+  .player-chip.selected { border-color: var(--volt); background: rgba(163, 230, 53, 0.25); }
+  .p-meta { font-size: 11px; opacity: 0.88; font-weight: 600; }
+
+  .res-card {
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px;
+    margin-bottom: 10px;
+  }
+  .res-card.active-match { border-color: var(--turf); border-left-width: 5px; }
+  .res-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .res-date { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .res-place { font-size: 16px; font-weight: 800; margin: 2px 0 4px; }
+  .res-meta { font-size: 12px; color: var(--muted); }
+  .status-btn {
+    border: 0; padding: 5px 10px; border-radius: 7px;
+    font-size: 11px; font-weight: 800; cursor: pointer; flex-shrink: 0;
+  }
+  .st-confirmed { background: var(--turf-soft); color: var(--turf); }
+  .st-pending { background: var(--amber-soft); color: var(--amber); }
+  .st-canceled { background: var(--red-soft); color: var(--red); }
+  .res-actions {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 8px; margin-top: 10px; padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .link-btn {
+    border: 0; background: var(--turf-soft); color: var(--turf);
+    padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 800;
+    cursor: pointer;
+  }
+  .del-btn {
+    border: 0; background: transparent; color: var(--muted);
+    padding: 6px 8px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(20px);
+    background: #0f1712; color: var(--volt); padding: 10px 16px;
+    border: 1px solid var(--volt);
+    border-radius: 999px; font-size: 13px; font-weight: 700;
+    opacity: 0; pointer-events: none; transition: all .2s;
+    z-index: 50; white-space: nowrap;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .share-box {
+    display: none; margin-top: 10px;
+    background: var(--surface-2); border-radius: 10px; padding: 10px;
+    font-size: 12px; white-space: pre-wrap; color: var(--ink);
+    border: 1.5px solid var(--line);
+  }
+  .share-box.open { display: block; }
+
+  .diff-alert {
+    display: none;
+    background: var(--amber-soft);
+    border: 1.5px solid var(--amber);
+    color: var(--ink);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+  .diff-alert.open { display: block; }
+  .diff-head {
+    display: flex; justify-content: space-between; align-items: center;
+    font-weight: 800; color: var(--amber); margin-bottom: 4px;
+  }
+  .prompt-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    text-decoration: none;
+    background: var(--turf); color: #fff;
+    border: 0;
+    padding: 7px 12px; border-radius: 10px;
+    font-size: 12px; font-weight: 800;
+  }
+  .bar-wrap {
+    flex: 1; height: 7px; background: var(--surface-2);
+    border-radius: 999px; overflow: hidden; margin: 0 10px;
+  }
+  .bar-fill {
+    height: 100%; background: var(--turf); border-radius: 999px;
+  }
+  .log-row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line);
+  }
+  .log-row:last-child { border-bottom: 0; padding-bottom: 0; }
+
+  .tbl-wrap {
+    overflow-x: auto; min-width: 0; max-width: 100%;
+    border: 1.5px solid var(--line); border-radius: 10px;
+  }
+  .att-tbl {
+    width: 100%; border-collapse: collapse; font-size: 12px;
+    white-space: nowrap;
+  }
+  .att-tbl th, .att-tbl td {
+    padding: 8px 9px; border-bottom: 1px solid var(--line);
+    text-align: center;
+  }
+  .att-tbl th {
+    background: var(--surface-2); color: var(--muted); font-weight: 800;
+  }
+  .att-tbl tr:last-child td { border-bottom: 0; }
+  .att-tbl .sticky-col {
+    position: sticky; left: 0; background: var(--surface);
+    text-align: left; font-weight: 800; z-index: 1;
+    border-right: 1.5px solid var(--line);
+  }
+  .att-tbl th.sticky-col { background: var(--surface-2); z-index: 2; }
+  .cell-hi { color: var(--turf); font-weight: 800; }
+  .cell-mid { color: var(--ink); }
+  .cell-zero { color: var(--muted); opacity: 0.6; }
+
+  .dt-row {
+    display: flex; align-items: center; gap: 6px; width: 100%;
+  }
+  .dt-row .inp[type="date"] {
+    flex: 1.45 1 0; width: 0; min-width: 0; max-width: 100%;
+    padding: 8px 6px; font-size: 12px;
+    -webkit-appearance: none; appearance: none;
+    overflow: hidden;
+  }
+  .dt-row .sel {
+    flex: 0.85 1 0; width: 0; min-width: 0; max-width: 100%;
+    padding: 8px 4px; font-size: 12px; text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div class="brand">
+      <div class="crest" id="teamCrest" title="팀 설정 열기">⚽</div>
+      <div class="brand-text" id="btnOpenTeamSetup" title="팀명·엠블럼 수정">
+        <h1 class="title" id="teamTitleText">FC 풋살 매니저</h1>
+        <div class="sub" id="teamSubText">팀명을 등록하면 맞춤 엠블럼이 생성돼요</div>
+      </div>
+    </div>
+    <button class="pill-btn" id="btnResetDemo">샘플 초기화</button>
+  </div>
+
+  <div class="team-setup" id="teamSetupCard">
+    <div class="card-head" style="margin-bottom:2px">
+      <h2 class="card-title">🛡️ 우리 팀 등록</h2>
+      <button class="del-btn" id="btnCloseTeamSetup" style="padding:2px 6px">닫기</button>
+    </div>
+    <div class="sub">팀명을 입력하면 분위기에 맞는 팀 엠블럼을 만들고 상단 이름도 바뀌어요.</div>
+    <div class="team-setup-row">
+      <input class="inp" id="inTeamName" placeholder="예: FC 마루, 불꽃 풋살, 블루윙즈" maxlength="20" />
+      <button class="btn-primary" id="btnSaveTeamProfile">엠블럼 생성</button>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-tab="attend">출석체크</button>
+    <button class="tab" data-tab="teams">팀짜기</button>
+    <button class="tab" data-tab="bookings">구장예약</button>
+    <button class="tab" data-tab="ledger">출석부</button>
+  </div>
+
+  <!-- TAB 1: ATTENDANCE -->
+  <section class="panel active" id="panel-attend">
+    <div class="match-banner">
+      <div class="match-top" id="matchActiveView">
+        <div>
+          <span class="match-kicker">NEXT MATCHDAY</span>
+          <div class="match-date" id="mDateText">2026.12.13 (일) 07:00~09:00</div>
+          <div class="match-place" id="mPlaceText">에코파크 풋살장</div>
+
+        </div>
+        <button class="edit-mini" id="btnToggleMatchEdit">일정 수정</button>
+      </div>
+      <div class="empty-match" id="matchEmptyState">
+        <img class="empty-char" src="sad-ball.png" alt="시무룩한 축구공" />
+        <div style="flex:1;min-width:0">
+          <div style="font-family:'Barlow Condensed',Pretendard,sans-serif;font-size:34px;font-weight:800;letter-spacing:0.04em;color:#fff;line-height:1.05;margin-bottom:10px">NO MATCH</div>
+          <div class="empty-actions">
+            <button class="edit-mini" id="btnEmptyAddMatch">일정 직접 입력</button>
+            <button class="edit-mini" id="btnEmptyGoBookings" style="border-color:rgba(255,255,255,0.28);background:rgba(255,255,255,0.1);color:#fff">구장예약 보기</button>
+          </div>
+        </div>
+      </div>
+      <div class="inline-form" id="matchEditForm" style="margin-top:12px;background:rgba(0,0,0,0.22)">
+        <div class="dt-row">
+          <input class="inp" id="inMatchDatePick" type="date" />
+          <select class="sel" id="inMatchStart"></select>
+          <select class="sel" id="inMatchEnd"></select>
+        </div>
+        <div class="match-place-row">
+          <input class="inp" id="inMatchPlace" placeholder="구장명" />
+
+          <button class="btn-primary" id="btnSaveMatch">저장</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats-3">
+      <div class="stat-box"><div class="stat-num c-green mono" id="cntIn">0</div><div class="stat-lbl">참석</div></div>
+      <div class="stat-box"><div class="stat-num c-amber mono" id="cntMaybe">0</div><div class="stat-lbl">미정</div></div>
+      <div class="stat-box"><div class="stat-num c-red mono" id="cntOut">0</div><div class="stat-lbl">불참</div></div>
+    </div>
+
+    <div class="diff-alert" id="diffAlertBox">
+      <div class="diff-head">
+        <span>⚠️ 정회원 명단과 차이가 있어요</span>
+        <button class="del-btn" id="btnDismissDiff" style="padding:2px 6px">닫기</button>
+      </div>
+      <div id="diffAlertText" style="white-space:pre-wrap"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">명단 (<span id="totalMembers">0</span>명)</h2>
+          <div class="sub">이름을 누르면 티어·포지션을 바로 수정할 수 있어요</div>
+        </div>
+        <div class="btn-row">
+          <a class="prompt-btn" href="prompt:카톡 투표 캡처 이미지 보낼게요. 정회원 명단이랑 비교해서 출석체크 반영하고 차이 알려주세요.">📷 카톡 캡처 반영</a>
+          <button class="pill-btn" id="btnCopyAttend">명단 공유</button>
+          <button class="pill-btn" id="btnToggleAddMember">+ 팀원·용병</button>
+        </div>
+      </div>
+
+      <div class="filter-bar" id="posFilterBar">
+        <button class="f-chip active" data-pos="ALL">전체</button>
+        <button class="f-chip" data-pos="PIVO">피보(공격)</button>
+        <button class="f-chip" data-pos="ALA">아라(윙)</button>
+        <button class="f-chip" data-pos="FIXO">픽소(수비)</button>
+        <button class="f-chip" data-pos="GK">골레이로(GK)</button>
+      </div>
+
+      <div class="inline-form" id="addMemberForm">
+        <input class="inp" id="inName" placeholder="이름 (예: 김민수)" />
+        <select class="sel" id="inPos">
+          <option value="PIVO">피보(공격)</option>
+          <option value="ALA" selected>아라(윙)</option>
+          <option value="FIXO">픽소(수비)</option>
+          <option value="GK">골레이로(GK)</option>
+        </select>
+        <select class="sel" id="inTier">
+          <option value="5">티어 5 (S)</option>
+          <option value="4">티어 4 (A)</option>
+          <option value="3" selected>티어 3 (B)</option>
+          <option value="2">티어 2 (C)</option>
+          <option value="1">티어 1 (D)</option>
+        </select>
+        <select class="sel" id="inGuest">
+          <option value="0">정회원</option>
+          <option value="1">용병</option>
+        </select>
+        <button class="btn-primary" id="btnAddMember">추가</button>
+      </div>
+
+      <div id="attendList"></div>
+      <div class="share-box" id="attendShareBox"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: TEAM GENERATOR -->
+  <section class="panel" id="panel-teams">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">참석자 팀짜기 (<span id="teamPoolCount">0</span>명)</h2>
+          <div class="sub">포지션(피보·아라·픽소·GK)과 티어를 맞춰 자동 분배해요</div>
+        </div>
+      </div>
+
+      <div class="ctrl-row">
+        <div class="ctrl-box">
+          <div class="ctrl-lbl">팀 수</div>
+          <div class="pill-seg" id="teamCountSeg">
+            <button class="active" data-tc="2">2팀</button>
+            <button data-tc="3">3팀</button>
+          </div>
+        </div>
+        <div class="ctrl-box">
+          <div class="ctrl-lbl">경기 인원</div>
+          <div class="pill-seg" id="formatSeg">
+            <button data-fmt="5">5:5</button>
+            <button class="active" data-fmt="6">6:6</button>
+            <button data-fmt="7">7:7</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="format-note" id="formatNote"></div>
+
+      <div class="btn-row">
+        <button class="btn-primary" id="btnBalanceTeams">⚖️ 밸런스 팀짜기</button>
+        <button class="btn-secondary" id="btnRandomTeams">🎲 랜덤 섞기</button>
+        <button class="btn-secondary" id="btnCopyTeams">📋 팀 공유</button>
+      </div>
+    </div>
+
+    <div class="pitch-board">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:12px;opacity:.9">
+        <span>선수 두 명을 차례로 누르면 팀을 맞바꿔요</span>
+        <span id="swapHint" style="color:#fde047;font-weight:700"></span>
+      </div>
+      <div class="team-grid cols-2" id="teamGrid"></div>
+    </div>
+    <div class="share-box" id="teamShareBox"></div>
+  </section>
+
+  <!-- TAB 3: RESERVATIONS -->
+  <section class="panel" id="panel-bookings">
+    <div class="stats-3">
+      <div class="stat-box"><div class="stat-num c-green mono" id="bkConfirmed">0</div><div class="stat-lbl">예약확정</div></div>
+      <div class="stat-box"><div class="stat-num c-amber mono" id="bkPending">0</div><div class="stat-lbl">대기중</div></div>
+      <div class="stat-box"><div class="stat-num mono" id="bkTotalCount">0</div><div class="stat-lbl">전체 내역</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title">구장 예약 내역</h2>
+        <div class="btn-row">
+          <button class="pill-btn" id="btnCopyBookings">일정 공유</button>
+          <button class="pill-btn" id="btnToggleAddBooking">+ 예약 추가</button>
+        </div>
+      </div>
+
+      <div class="inline-form" id="addBookingForm">
+        <div class="dt-row">
+          <input class="inp" id="inBkDatePick" type="date" />
+          <select class="sel" id="inBkStart"></select>
+          <select class="sel" id="inBkEnd"></select>
+        </div>
+        <input class="inp" id="inBkPlace" placeholder="구장명 (예: 마루공원 2풋살장)" />
+        <input class="inp" id="inBkFee" type="number" placeholder="대관료(원)" />
+        <input class="inp" id="inBkNote" placeholder="예약자·메모 (예: 채석훈 · 주차가능)" />
+        <select class="sel" id="inBkStatus">
+          <option value="confirmed">예약확정</option>
+          <option value="pending">대기중</option>
+        </select>
+        <button class="btn-primary" id="btnAddBooking">저장</button>
+      </div>
+
+      <div id="bookingList"></div>
+      <div class="share-box" id="bookingShareBox"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: ATTENDANCE LEDGER -->
+  <section class="panel" id="panel-ledger">
+    <div class="card" style="padding:10px 14px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <span style="font-size:13px;font-weight:700">조회 연도</span>
+        <select class="sel" id="lgYearSel"></select>
+      </div>
+    </div>
+
+    <div class="stats-3">
+      <div class="stat-box"><div class="stat-num c-green mono" id="lgTotalGames">0</div><div class="stat-lbl">연간 경기</div></div>
+      <div class="stat-box"><div class="stat-num mono" id="lgAvgAttend">0</div><div class="stat-lbl">평균 참석</div></div>
+      <div class="stat-box"><div class="stat-num c-amber" id="lgTopMember" style="font-size:15px;line-height:28px">-</div><div class="stat-lbl">출석왕</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">이번 경기 출석부 기록</h2>
+          <div class="sub" id="lgCurrentSub">현재 참석 인원을 출석부에 저장해요</div>
+        </div>
+        <button class="btn-primary" id="btnRecordMatch">✓ 출석 기록</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">월별 참석 횟수 · 참석률</h2>
+          <div class="sub">가로로 밀면 1월~12월 전체가 보여요</div>
+        </div>
+        <button class="pill-btn" id="btnCopyLedger">출석부 공유</button>
+      </div>
+      <div class="tbl-wrap">
+        <table class="att-tbl" id="ledgerMonthlyTable"></table>
+      </div>
+      <div class="share-box" id="ledgerShareBox"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title">경기별 출석 이력</h2>
+      </div>
+      <div id="ledgerHistoryList"></div>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const POS_LABEL = { PIVO: '피보', ALA: '아라', FIXO: '픽소', GK: '골레이로' };
+const TIER_GRADE = { 5: 'S', 4: 'A', 3: 'B', 2: 'C', 1: 'D' };
+
+const DEFAULT_MATCH = {
+  bookingId: 1,
+  date: '2026.12.13 (일) 07:00~09:00',
+  place: '에코파크 풋살장',
+  fee: 120000
+};
+
+const DEFAULT_MEMBERS = [
+  { id: 1, name: '솤리', pos: 'ALA', tier: 4, guest: false, status: 'in' },
+  { id: 2, name: '김도현', pos: 'PIVO', tier: 5, guest: false, status: 'in' },
+  { id: 3, name: '박준영', pos: 'FIXO', tier: 4, guest: false, status: 'in' },
+  { id: 4, name: '이태훈', pos: 'GK', tier: 4, guest: false, status: 'in' },
+  { id: 5, name: '정우성', pos: 'ALA', tier: 3, guest: false, status: 'in' },
+  { id: 6, name: '최민재', pos: 'FIXO', tier: 3, guest: false, status: 'in' },
+  { id: 7, name: '한지훈', pos: 'PIVO', tier: 3, guest: false, status: 'in' },
+  { id: 8, name: '오세진', pos: 'ALA', tier: 2, guest: false, status: 'in' },
+  { id: 9, name: '강현우', pos: 'FIXO', tier: 4, guest: false, status: 'in' },
+  { id: 10, name: '윤재민', pos: 'PIVO', tier: 2, guest: false, status: 'in' },
+  { id: 11, name: '송승호', pos: 'ALA', tier: 3, guest: false, status: 'in' },
+  { id: 12, name: '임성빈', pos: 'GK', tier: 3, guest: false, status: 'in' },
+  { id: 13, name: '용병1', pos: 'ALA', tier: 3, guest: true, status: 'maybe' }
+];
+
+const DEFAULT_BOOKINGS = [
+  { id: 1, date: '2026.12.13 (일) 07:00~09:00', place: '에코파크 풋살장', fee: 120000, note: '솤리 예약 · 서울시 공공예약', status: 'confirmed' },
+  { id: 2, date: '2026.12.20 (일) 07:00~09:00', place: '마루공원 2풋살장', fee: 100000, note: '김도현 예약 · 오픈 대기', status: 'pending' },
+  { id: 3, date: '2026.12.27 (일) 07:00~09:00', place: '성남 탄천변 B구장', fee: 80000, note: '11대11 친선전 문의중', status: 'pending' }
+];
+
+function load(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(fallback));
+  } catch (e) {
+    return JSON.parse(JSON.stringify(fallback));
+  }
+}
+function save(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+}
+
+let teamProfile = load('futsal_team_profile_v3', { name: '' });
+let match = load('futsal_match_v3', DEFAULT_MATCH);
+let members = load('futsal_members_v3', DEFAULT_MEMBERS);
+let bookings = load('futsal_bookings_v3', DEFAULT_BOOKINGS);
+let diffAlert = load('futsal_diff_alert_v3', null);
+let historyLog = load('futsal_history_v3', []);
+let teamCount = 2;
+let matchFormat = 6; // 5, 6, 7
+let posFilter = 'ALL';
+let editingMemberId = null;
+let teams = [];
+let selectedForSwap = null;
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+function fmtWon(n) {
+  return Number(n).toLocaleString('ko-KR');
+}
+
+function showShareText(text, boxId) {
+  const box = document.getElementById(boxId);
+  box.textContent = text;
+  box.classList.add('open');
+  toast('아래 박스를 길게 눌러 복사하세요');
+}
+
+function switchTab(tabName) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tabName));
+  if (tabName === 'teams') ensureTeams();
+}
+
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+// Match render & edit
+function parseMatchTimes(dateStr) {
+  const dm = String(dateStr || '').match(/(\d{4})\.(\d{1,2})\.(\d{1,2})/);
+  if (!dm) return { startMs: Infinity, endMs: Infinity };
+  const y = parseInt(dm[1], 10), m = parseInt(dm[2], 10) - 1, d = parseInt(dm[3], 10);
+  const tm = String(dateStr).match(/(\d{1,2}):(\d{2})\s*~\s*(\d{1,2}):(\d{2})/);
+  if (tm) {
+    return {
+      startMs: new Date(y, m, d, parseInt(tm[1], 10), parseInt(tm[2], 10)).getTime(),
+      endMs: new Date(y, m, d, parseInt(tm[3], 10), parseInt(tm[4], 10)).getTime()
+    };
+  }
+  const st = String(dateStr).match(/(\d{1,2}):(\d{2})/);
+  if (st) {
+    const ms = new Date(y, m, d, parseInt(st[1], 10), parseInt(st[2], 10)).getTime();
+    return { startMs: ms, endMs: ms + 2 * 3600 * 1000 };
+  }
+  return {
+    startMs: new Date(y, m, d, 0, 0).getTime(),
+    endMs: new Date(y, m, d, 23, 59).getTime()
+  };
+}
+
+function autoAdvanceMatchIfPast() {
+  const now = Date.now();
+  const cur = parseMatchTimes(match.date);
+  if (cur.endMs > now) return false;
+  const upcoming = bookings
+    .filter(b => b.status !== 'canceled' && parseMatchTimes(b.date).endMs > now)
+    .sort((a, b) => parseMatchTimes(a.date).startMs - parseMatchTimes(b.date).startMs);
+  if (upcoming.length > 0) {
+    const nextB = upcoming[0];
+    match = { date: nextB.date, place: nextB.place, fee: nextB.fee };
+    save('futsal_match_v3', match);
+    return false;
+  }
+  return true; // past and no upcoming match
+}
+
+function renderMatch() {
+  const isNoMatch = autoAdvanceMatchIfPast();
+  const activeView = document.getElementById('matchActiveView');
+  const emptyView = document.getElementById('matchEmptyState');
+  if (isNoMatch) {
+    activeView.style.display = 'none';
+    emptyView.classList.add('open');
+    return;
+  }
+  activeView.style.display = 'flex';
+  emptyView.classList.remove('open');
+  document.getElementById('mDateText').textContent = match.date;
+  document.getElementById('mPlaceText').textContent = match.place;
+}
+
+document.getElementById('btnEmptyAddMatch').addEventListener('click', () => {
+  document.getElementById('btnToggleMatchEdit').click();
+});
+document.getElementById('btnEmptyGoBookings').addEventListener('click', () => {
+  switchTab('bookings');
+});
+
+function setupTimeDropdowns(sEl, eEl, defStart = '07:00', defEnd = '09:00') {
+  const times = [];
+  for (let h = 6; h <= 23; h++) {
+    times.push(String(h).padStart(2, '0') + ':00');
+    if (h < 23) times.push(String(h).padStart(2, '0') + ':30');
+  }
+  sEl.innerHTML = times.map(t => `<option value="${t}" ${t===defStart?'selected':''}>${t}</option>`).join('');
+  eEl.innerHTML = times.map(t => `<option value="${t}" ${t===defEnd?'selected':''}>${t}</option>`).join('');
+  sEl.addEventListener('change', () => {
+    const sh = parseInt(sEl.value.split(':')[0], 10);
+    const sm = sEl.value.split(':')[1];
+    const eh = Math.min(23, sh + 2);
+    const target = String(eh).padStart(2, '0') + ':' + (eh === 23 ? '00' : sm);
+    if (eEl.value <= sEl.value) eEl.value = target;
+  });
+}
+
+function formatDateTimeRange(rawDate, st, ed) {
+  const [y, m, d] = rawDate.split('-').map(Number);
+  const wdays = ['일', '월', '화', '수', '목', '금', '토'];
+  const w = wdays[new Date(y, m - 1, d).getDay()];
+  return `${y}.${String(m).padStart(2, '0')}.${String(d).padStart(2, '0')} (${w}) ${st}~${ed}`;
+}
+
+function fillPickerFromStr(str, dateEl, sEl, eEl) {
+  const dm = String(str || '').match(/(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/);
+  if (dm) {
+    dateEl.value = `${dm[1]}-${String(dm[2]).padStart(2, '0')}-${String(dm[3]).padStart(2, '0')}`;
+  }
+  const tm = String(str || '').match(/(\d{2}:\d{2})\s*~\s*(\d{2}:\d{2})/);
+  if (tm) {
+    sEl.value = tm[1];
+    eEl.value = tm[2];
+  }
+}
+
+setupTimeDropdowns(document.getElementById('inMatchStart'), document.getElementById('inMatchEnd'), '06:00', '08:00');
+setupTimeDropdowns(document.getElementById('inBkStart'), document.getElementById('inBkEnd'), '07:00', '09:00');
+
+document.getElementById('btnToggleMatchEdit').addEventListener('click', () => {
+  const f = document.getElementById('matchEditForm');
+  f.classList.toggle('open');
+  fillPickerFromStr(
+    match.date,
+    document.getElementById('inMatchDatePick'),
+    document.getElementById('inMatchStart'),
+    document.getElementById('inMatchEnd')
+  );
+  document.getElementById('inMatchPlace').value = match.place;
+});
+
+document.getElementById('btnSaveMatch').addEventListener('click', () => {
+  const rawDate = document.getElementById('inMatchDatePick').value;
+  const st = document.getElementById('inMatchStart').value;
+  const ed = document.getElementById('inMatchEnd').value;
+  const p = document.getElementById('inMatchPlace').value.trim();
+  const fee = parseInt(document.getElementById('inMatchFee').value, 10);
+  if (rawDate) match.date = formatDateTimeRange(rawDate, st, ed);
+  if (p) match.place = p;
+  if (!isNaN(fee) && fee >= 0) match.fee = fee;
+  save('futsal_match_v3', match);
+  document.getElementById('matchEditForm').classList.remove('open');
+  renderMatch();
+  toast('일정을 저장했어요');
+});
+
+// Position Filter
+document.querySelectorAll('#posFilterBar .f-chip').forEach(ch => {
+  ch.addEventListener('click', () => {
+    posFilter = ch.dataset.pos;
+    document.querySelectorAll('#posFilterBar .f-chip').forEach(x => x.classList.toggle('active', x === ch));
+    renderAttendance();
+  });
+});
+
+// Attendance
+function renderAttendance() {
+  const ins = members.filter(m => m.status === 'in').length;
+  const maybes = members.filter(m => m.status === 'maybe').length;
+  const outs = members.filter(m => m.status === 'out').length;
+  document.getElementById('cntIn').textContent = ins;
+  document.getElementById('cntMaybe').textContent = maybes;
+  document.getElementById('cntOut').textContent = outs;
+  document.getElementById('totalMembers').textContent = members.length;
+  document.getElementById('teamPoolCount').textContent = ins;
+
+  const list = document.getElementById('attendList');
+  list.innerHTML = '';
+  const visible = posFilter === 'ALL' ? members : members.filter(m => m.pos === posFilter);
+
+  visible.forEach(m => {
+    const row = document.createElement('div');
+    row.className = 'member-row';
+    const isEditing = editingMemberId === m.id;
+    row.innerHTML = `
+      <div class="member-main">
+        <div class="member-info">
+          <div class="pos-pill pos-${m.pos}">${POS_LABEL[m.pos]}</div>
+          <div>
+            <div class="m-name">${m.name} <span class="badge tier">T${m.tier}(${TIER_GRADE[m.tier]})</span> ${m.guest ? '<span class="badge guest">용병</span>' : ''}</div>
+            <div class="m-sub">${m.pos} · 눌러서 티어·포지션 수정</div>
+          </div>
+        </div>
+        <div class="seg">
+          <button class="${m.status==='in'?'on-in':''}" data-s="in">참석</button>
+          <button class="${m.status==='maybe'?'on-maybe':''}" data-s="maybe">미정</button>
+          <button class="${m.status==='out'?'on-out':''}" data-s="out">불참</button>
+        </div>
+      </div>
+      <div class="member-edit ${isEditing ? 'open' : ''}">
+        <select class="sel ed-pos">
+          <option value="PIVO" ${m.pos==='PIVO'?'selected':''}>피보(공격)</option>
+          <option value="ALA" ${m.pos==='ALA'?'selected':''}>아라(윙)</option>
+          <option value="FIXO" ${m.pos==='FIXO'?'selected':''}>픽소(수비)</option>
+          <option value="GK" ${m.pos==='GK'?'selected':''}>골레이로(GK)</option>
+        </select>
+        <select class="sel ed-tier">
+          <option value="5" ${m.tier===5?'selected':''}>티어 5 (S)</option>
+          <option value="4" ${m.tier===4?'selected':''}>티어 4 (A)</option>
+          <option value="3" ${m.tier===3?'selected':''}>티어 3 (B)</option>
+          <option value="2" ${m.tier===2?'selected':''}>티어 2 (C)</option>
+          <option value="1" ${m.tier===1?'selected':''}>티어 1 (D)</option>
+        </select>
+        <button class="btn-primary ed-save" style="padding:7px 11px;font-size:12px">적용</button>
+        <button class="del-btn ed-del">삭제</button>
+      </div>
+    `;
+    row.querySelector('.member-info').addEventListener('click', () => {
+      editingMemberId = isEditing ? null : m.id;
+      renderAttendance();
+    });
+    row.querySelectorAll('.seg button').forEach(b => {
+      b.addEventListener('click', () => {
+        m.status = b.dataset.s;
+        save('futsal_members_v3', members);
+        teams = [];
+        renderAll();
+      });
+    });
+    row.querySelector('.ed-save').addEventListener('click', () => {
+      m.pos = row.querySelector('.ed-pos').value;
+      m.tier = parseInt(row.querySelector('.ed-tier').value, 10);
+      editingMemberId = null;
+      save('futsal_members_v3', members);
+      teams = [];
+      renderAll();
+      toast(m.name + ' 정보를 수정했어요');
+    });
+    row.querySelector('.ed-del').addEventListener('click', () => {
+      members = members.filter(x => x.id !== m.id);
+      editingMemberId = null;
+      save('futsal_members_v3', members);
+      teams = [];
+      renderAll();
+      toast('명단에서 삭제했어요');
+    });
+    list.appendChild(row);
+  });
+  renderMatch();
+}
+
+document.getElementById('btnToggleAddMember').addEventListener('click', () => {
+  document.getElementById('addMemberForm').classList.toggle('open');
+});
+
+document.getElementById('btnAddMember').addEventListener('click', () => {
+  const name = document.getElementById('inName').value.trim();
+  if (!name) { toast('이름을 입력해 주세요'); return; }
+  const pos = document.getElementById('inPos').value;
+  const tier = parseInt(document.getElementById('inTier').value, 10);
+  const guest = document.getElementById('inGuest').value === '1';
+  members.push({ id: Date.now(), name, pos, tier, guest, status: 'in' });
+  save('futsal_members_v3', members);
+  document.getElementById('inName').value = '';
+  document.getElementById('addMemberForm').classList.remove('open');
+  teams = [];
+  renderAll();
+  toast(name + ' 추가했어요');
+});
+
+document.getElementById('btnCopyAttend').addEventListener('click', () => {
+  const ins = members.filter(m => m.status === 'in').map(m => `${m.name}(${POS_LABEL[m.pos]}${m.guest ? '·용병' : ''})`);
+  const maybes = members.filter(m => m.status === 'maybe').map(m => m.name);
+  const txt = `[${match.date} · ${match.place}]\n참석 (${ins.length}명): ${ins.join(', ') || '없음'}\n미정 (${maybes.length}명): ${maybes.join(', ') || '없음'}`;
+  showShareText(txt, 'attendShareBox');
+});
+
+// Team Generator Controls
+document.querySelectorAll('#teamCountSeg button').forEach(b => {
+  b.addEventListener('click', () => {
+    teamCount = parseInt(b.dataset.tc, 10);
+    document.querySelectorAll('#teamCountSeg button').forEach(x => x.classList.toggle('active', x === b));
+    selectedForSwap = null;
+    document.getElementById('swapHint').textContent = '';
+    teams = buildBalancedTeams(teamCount);
+    renderTeams();
+  });
+});
+
+document.querySelectorAll('#formatSeg button').forEach(b => {
+  b.addEventListener('click', () => {
+    matchFormat = parseInt(b.dataset.fmt, 10);
+    document.querySelectorAll('#formatSeg button').forEach(x => x.classList.toggle('active', x === b));
+    renderTeams();
+  });
+});
+
+function buildBalancedTeams(count) {
+  const pool = members.filter(m => m.status === 'in').slice();
+  // Group by position so each position spreads evenly, highest tier first
+  const posOrder = { GK: 0, FIXO: 1, ALA: 2, PIVO: 3 };
+  pool.sort((a, b) => {
+    if (posOrder[a.pos] !== posOrder[b.pos]) return posOrder[a.pos] - posOrder[b.pos];
+    return (b.tier + Math.random() * 0.35) - (a.tier + Math.random() * 0.35);
+  });
+
+  const res = Array.from({ length: count }, () => []);
+  const sums = Array(count).fill(0);
+
+  pool.forEach(p => {
+    let best = 0;
+    for (let i = 1; i < count; i++) {
+      const samePosBest = res[best].filter(x => x.pos === p.pos).length;
+      const samePosI = res[i].filter(x => x.pos === p.pos).length;
+      if (res[i].length < res[best].length) {
+        best = i;
+      } else if (res[i].length === res[best].length) {
+        if (samePosI < samePosBest || (samePosI === samePosBest && sums[i] < sums[best])) {
+          best = i;
+        }
+      }
+    }
+    res[best].push(p);
+    sums[best] += p.tier;
+  });
+  return res;
+}
+
+function buildRandomTeams(count) {
+  const pool = members.filter(m => m.status === 'in').slice();
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const res = Array.from({ length: count }, () => []);
+  pool.forEach((p, idx) => res[idx % count].push(p));
+  return res;
+}
+
+function ensureTeams() {
+  if (teams.length !== teamCount) teams = buildBalancedTeams(teamCount);
+  renderTeams();
+}
+
+function renderTeams() {
+  const poolCnt = members.filter(m => m.status === 'in').length;
+  const needed = teamCount * matchFormat;
+  const diff = poolCnt - needed;
+  const noteEl = document.getElementById('formatNote');
+  if (diff === 0) {
+    noteEl.textContent = `${teamCount}팀 × ${matchFormat}:${matchFormat} 정원 ${needed}명 딱 맞아요!`;
+  } else if (diff > 0) {
+    noteEl.textContent = `${teamCount}팀 × ${matchFormat}:${matchFormat} 기준 정원 ${needed}명 · 교대 인원 +${diff}명`;
+  } else {
+    noteEl.textContent = `${teamCount}팀 × ${matchFormat}:${matchFormat} 기준 ${Math.abs(diff)}명 부족해요 (현재 ${poolCnt}명)`;
+  }
+
+  const grid = document.getElementById('teamGrid');
+  grid.className = 'team-grid ' + (teamCount === 3 ? 'cols-3' : 'cols-2');
+  grid.innerHTML = '';
+  const meta = [
+    { name: 'A팀 (빨강)', cls: 'v-red' },
+    { name: 'B팀 (파랑)', cls: 'v-blue' },
+    { name: 'C팀 (노랑)', cls: 'v-yellow' }
+  ];
+
+  teams.forEach((team, ti) => {
+    const avg = team.length ? (team.reduce((s, p) => s + p.tier, 0) / team.length).toFixed(1) : '0.0';
+    const posCounts = ['PIVO', 'ALA', 'FIXO', 'GK']
+      .map(pos => {
+        const c = team.filter(p => p.pos === pos).length;
+        return c > 0 ? `${POS_LABEL[pos]}${c}` : '';
+      })
+      .filter(Boolean)
+      .join(' · ');
+
+    const card = document.createElement('div');
+    card.className = 'team-card';
+    card.innerHTML = `
+      <div class="team-head">
+        <span class="team-tag"><span class="vest ${meta[ti].cls}"></span>${meta[ti].name}</span>
+        <span class="team-avg mono">${team.length}명 · 평균 T${avg}</span>
+      </div>
+      <div class="team-pos-sum">${posCounts || '배정 인원 없음'}</div>
+    `;
+    team.forEach((p, pi) => {
+      const chip = document.createElement('div');
+      const isSel = selectedForSwap && selectedForSwap.ti === ti && selectedForSwap.pi === pi;
+      chip.className = 'player-chip' + (isSel ? ' selected' : '');
+      chip.innerHTML = `<span>${p.name}</span><span class="p-meta">${POS_LABEL[p.pos]} · T${p.tier}(${TIER_GRADE[p.tier]})</span>`;
+      chip.addEventListener('click', () => {
+        if (!selectedForSwap) {
+          selectedForSwap = { ti, pi };
+          document.getElementById('swapHint').textContent = p.name + ' 선택됨';
+          renderTeams();
+        } else {
+          const a = selectedForSwap;
+          if (a.ti === ti && a.pi === pi) {
+            selectedForSwap = null;
+            document.getElementById('swapHint').textContent = '';
+            renderTeams();
+            return;
+          }
+          const tmp = teams[a.ti][a.pi];
+          teams[a.ti][a.pi] = teams[ti][pi];
+          teams[ti][pi] = tmp;
+          selectedForSwap = null;
+          document.getElementById('swapHint').textContent = '';
+          renderTeams();
+          toast('선수를 맞바꿨어요');
+        }
+      });
+      card.appendChild(chip);
+    });
+    grid.appendChild(card);
+  });
+}
+
+document.getElementById('btnBalanceTeams').addEventListener('click', () => {
+  selectedForSwap = null;
+  document.getElementById('swapHint').textContent = '';
+  teams = buildBalancedTeams(teamCount);
+  renderTeams();
+  toast('포지션·티어 맞춰 팀을 짰어요');
+});
+document.getElementById('btnRandomTeams').addEventListener('click', () => {
+  selectedForSwap = null;
+  document.getElementById('swapHint').textContent = '';
+  teams = buildRandomTeams(teamCount);
+  renderTeams();
+  toast('랜덤으로 섞었어요');
+});
+document.getElementById('btnCopyTeams').addEventListener('click', () => {
+  ensureTeams();
+  const names = ['A팀(빨강)', 'B팀(파랑)', 'C팀(노랑)'];
+  const lines = teams.map((t, i) => `${names[i]}: ${t.map(p => `${p.name}(${POS_LABEL[p.pos]})`).join(', ')}`);
+  showShareText(`[${match.date} · ${matchFormat}:${matchFormat} 팀 구성]\n` + lines.join('\n'), 'teamShareBox');
+});
+
+// Reservations
+const STATUS_CYCLE = ['confirmed', 'pending', 'canceled'];
+const STATUS_LABEL = { confirmed: '예약확정', pending: '대기중', canceled: '취소' };
+const STATUS_CLS = { confirmed: 'st-confirmed', pending: 'st-pending', canceled: 'st-canceled' };
+
+function renderBookings() {
+  document.getElementById('bkConfirmed').textContent = bookings.filter(b => b.status === 'confirmed').length;
+  document.getElementById('bkPending').textContent = bookings.filter(b => b.status === 'pending').length;
+  document.getElementById('bkTotalCount').textContent = bookings.length;
+
+  const list = document.getElementById('bookingList');
+  list.innerHTML = '';
+  bookings.forEach(b => {
+    const isActive = match.bookingId === b.id;
+    const card = document.createElement('div');
+    card.className = 'res-card' + (isActive ? ' active-match' : '');
+    card.innerHTML = `
+      <div class="res-top">
+        <div>
+          <div class="res-date">${b.date}</div>
+          <div class="res-place">${b.place}</div>
+          <div class="res-meta mono">${b.note || '메모 없음'}</div>
+        </div>
+        <button class="status-btn ${STATUS_CLS[b.status]}">${STATUS_LABEL[b.status]}</button>
+      </div>
+      <div class="res-actions">
+        <button class="link-btn">${isActive ? '✓ 현재 출석체크 경기' : '이 경기로 출석체크'}</button>
+        <button class="del-btn">삭제</button>
+      </div>
+    `;
+    card.querySelector('.status-btn').addEventListener('click', () => {
+      const idx = STATUS_CYCLE.indexOf(b.status);
+      b.status = STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length];
+      save('futsal_bookings_v3', bookings);
+      renderBookings();
+      toast('상태를 "' + STATUS_LABEL[b.status] + '"(으)로 바꿨어요');
+    });
+    card.querySelector('.link-btn').addEventListener('click', () => {
+      match = { bookingId: b.id, date: b.date, place: b.place, fee: b.fee };
+      save('futsal_match_v3', match);
+      renderAll();
+      switchTab('attend');
+      toast(b.place + ' 경기로 연결했어요');
+    });
+    card.querySelector('.del-btn').addEventListener('click', () => {
+      bookings = bookings.filter(x => x.id !== b.id);
+      save('futsal_bookings_v3', bookings);
+      renderBookings();
+      toast('예약 내역을 삭제했어요');
+    });
+    list.appendChild(card);
+  });
+}
+
+function initBookingPickers() {
+  const d = new Date();
+  const diff = (7 - d.getDay()) % 7 || 7;
+  d.setDate(d.getDate() + diff);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  document.getElementById('inBkDatePick').value = `${yyyy}-${mm}-${dd}`;
+}
+initBookingPickers();
+
+document.getElementById('btnToggleAddBooking').addEventListener('click', () => {
+  document.getElementById('addBookingForm').classList.toggle('open');
+});
+document.getElementById('btnAddBooking').addEventListener('click', () => {
+  const rawDate = document.getElementById('inBkDatePick').value;
+  const st = document.getElementById('inBkStart').value;
+  const ed = document.getElementById('inBkEnd').value;
+  const place = document.getElementById('inBkPlace').value.trim();
+  const note = document.getElementById('inBkNote').value.trim();
+  const status = document.getElementById('inBkStatus').value;
+  if (!rawDate || !place) { toast('날짜와 구장명을 입력해 주세요'); return; }
+  const date = formatDateTimeRange(rawDate, st, ed);
+  bookings.unshift({ id: Date.now(), date, place, fee, note, status });
+  save('futsal_bookings_v3', bookings);
+  document.getElementById('inBkPlace').value = '';
+  document.getElementById('inBkNote').value = '';
+  document.getElementById('addBookingForm').classList.remove('open');
+  renderBookings();
+  toast('구장 예약을 추가했어요');
+});
+document.getElementById('btnCopyBookings').addEventListener('click', () => {
+  const lines = bookings
+    .filter(b => b.status !== 'canceled')
+    .map(b => `- ${b.date} | ${b.place} [${STATUS_LABEL[b.status]}]`);
+  showShareText('[구장 예약 일정]\n' + (lines.join('\n') || '예정된 경기 없음'), 'bookingShareBox');
+});
+
+document.getElementById('btnResetDemo').addEventListener('click', () => {
+  match = JSON.parse(JSON.stringify(DEFAULT_MATCH));
+  members = JSON.parse(JSON.stringify(DEFAULT_MEMBERS));
+  bookings = JSON.parse(JSON.stringify(DEFAULT_BOOKINGS));
+  teams = [];
+  selectedForSwap = null;
+  editingMemberId = null;
+  save('futsal_match_v3', match);
+  save('futsal_members_v3', members);
+  save('futsal_bookings_v3', bookings);
+  renderAll();
+  ensureTeams();
+  toast('샘플 데이터로 초기화했어요');
+});
+
+function renderDiffAlert() {
+  const box = document.getElementById('diffAlertBox');
+  const txt = document.getElementById('diffAlertText');
+  if (diffAlert && String(diffAlert).trim()) {
+    txt.textContent = typeof diffAlert === 'string' ? diffAlert : (diffAlert.message || JSON.stringify(diffAlert));
+    box.classList.add('open');
+  } else {
+    box.classList.remove('open');
+  }
+}
+
+document.getElementById('btnDismissDiff').addEventListener('click', () => {
+  diffAlert = null;
+  try { localStorage.removeItem('futsal_diff_alert_v3'); } catch (e) {}
+  renderDiffAlert();
+});
+
+// Attendance Ledger
+let lgYear = String(new Date().getFullYear());
+
+function parseYM(dateStr) {
+  const full = String(dateStr || '').match(/(\d{4})[.\-\/](\d{1,2})/);
+  if (full) return { y: full[1], m: parseInt(full[2], 10) };
+  const md = String(dateStr || '').match(/(\d{1,2})[.\-\/](\d{1,2})/);
+  if (md) return { y: String(new Date().getFullYear()), m: parseInt(md[1], 10) };
+  return { y: String(new Date().getFullYear()), m: new Date().getMonth() + 1 };
+}
+
+function getYearHistory() {
+  return historyLog.filter(g => parseYM(g.date).y === lgYear);
+}
+
+function renderLedgerSelectors() {
+  const years = new Set([String(new Date().getFullYear()), '2026']);
+  historyLog.forEach(g => years.add(parseYM(g.date).y));
+  const ySel = document.getElementById('lgYearSel');
+  ySel.innerHTML = Array.from(years).sort().reverse()
+    .map(y => `<option value="${y}" ${lgYear===y?'selected':''}>${y}년</option>`).join('');
+}
+
+document.getElementById('lgYearSel').addEventListener('change', e => {
+  lgYear = e.target.value;
+  renderLedger();
+});
+
+function renderLedger() {
+  renderLedgerSelectors();
+  const yearGames = getYearHistory();
+  const totalGames = yearGames.length;
+  document.getElementById('lgTotalGames').textContent = totalGames;
+  const avg = totalGames ? (yearGames.reduce((s, g) => s + g.attendees.length, 0) / totalGames).toFixed(1) : '0';
+  document.getElementById('lgAvgAttend').textContent = avg;
+
+  const inNow = members.filter(m => m.status === 'in').length;
+  document.getElementById('lgCurrentSub').textContent = `${match.date} · ${match.place} (참석 ${inNow}명)`;
+
+  // Monthly game counts & per-member counts
+  const monthGames = Array(13).fill(0); // 1..12
+  const memMonth = {};
+  const memTotal = {};
+  members.forEach(m => {
+    memMonth[m.name] = Array(13).fill(0);
+    memTotal[m.name] = 0;
+  });
+
+  yearGames.forEach(g => {
+    const mNum = parseYM(g.date).m;
+    monthGames[mNum]++;
+    g.attendees.forEach(name => {
+      if (!memMonth[name]) { memMonth[name] = Array(13).fill(0); memTotal[name] = 0; }
+      memMonth[name][mNum]++;
+      memTotal[name]++;
+    });
+  });
+
+  const sorted = members.filter(m => !m.guest).slice().sort((a, b) => {
+    const diff = (memTotal[b.name] || 0) - (memTotal[a.name] || 0);
+    return diff !== 0 ? diff : a.name.localeCompare(b.name, 'ko');
+  });
+
+  const top = sorted[0];
+  document.getElementById('lgTopMember').textContent = (totalGames > 0 && top && memTotal[top.name] > 0)
+    ? `${top.name} (${memTotal[top.name]})` : '-';
+
+  // Build monthly matrix table (1..12월)
+  const tbl = document.getElementById('ledgerMonthlyTable');
+  let html = '<thead><tr><th class="sticky-col">이름</th><th>연간 합계</th>';
+  for (let m = 1; m <= 12; m++) {
+    html += `<th>${m}월${monthGames[m] ? '<br><span class="mono" style="font-weight:500">(' + monthGames[m] + '경기)</span>' : ''}</th>`;
+  }
+  html += '</tr></thead><tbody>';
+
+  sorted.forEach(mem => {
+    const tot = memTotal[mem.name] || 0;
+    const totPct = totalGames ? Math.round((tot / totalGames) * 100) : 0;
+    html += `<tr><td class="sticky-col">${mem.name}</td><td class="mono ${tot>0?'cell-hi':'cell-zero'}">${tot}/${totalGames} (${totPct}%)</td>`;
+    for (let m = 1; m <= 12; m++) {
+      const mg = monthGames[m];
+      if (!mg) {
+        html += '<td class="mono cell-zero">-</td>';
+      } else {
+        const c = (memMonth[mem.name] && memMonth[mem.name][m]) || 0;
+        const pct = Math.round((c / mg) * 100);
+        const cls = pct >= 70 ? 'cell-hi' : (c > 0 ? 'cell-mid' : 'cell-zero');
+        html += `<td class="mono ${cls}">${c}/${mg}<br>${pct}%</td>`;
+      }
+    }
+    html += '</tr>';
+  });
+  html += '</tbody>';
+  tbl.innerHTML = html;
+
+  const histEl = document.getElementById('ledgerHistoryList');
+  histEl.innerHTML = '';
+  if (!totalGames) {
+    histEl.innerHTML = `<div class="sub" style="padding:8px 0">${lgYear}년에 기록된 경기가 없어요. 위에서 "✓ 출석 기록"을 눌러 첫 경기를 저장해 보세요!</div>`;
+    return;
+  }
+  yearGames.forEach(g => {
+    const card = document.createElement('div');
+    card.className = 'res-card';
+    card.innerHTML = `
+      <div class="res-top">
+        <div>
+          <div class="res-date">${g.date}</div>
+          <div class="res-place">${g.place} <span class="badge">${g.attendees.length}명 참석</span></div>
+          <div class="res-meta">${g.attendees.join(', ')}</div>
+        </div>
+        <button class="del-btn">삭제</button>
+      </div>
+    `;
+    card.querySelector('.del-btn').addEventListener('click', () => {
+      historyLog = historyLog.filter(x => x.id !== g.id);
+      save('futsal_history_v3', historyLog);
+      renderLedger();
+      toast('경기 기록을 삭제했어요');
+    });
+    histEl.appendChild(card);
+  });
+}
+
+document.getElementById('btnRecordMatch').addEventListener('click', () => {
+  const attendees = members.filter(m => m.status === 'in').map(m => m.name);
+  if (!attendees.length) { toast('참석자가 0명이에요'); return; }
+  const existing = historyLog.find(g => g.date === match.date && g.place === match.place);
+  if (existing) {
+    existing.attendees = attendees;
+    toast('기존 경기 출석 명단을 갱신했어요');
+  } else {
+    historyLog.unshift({ id: Date.now(), date: match.date, place: match.place, attendees });
+    toast('출석부에 ' + attendees.length + '명 기록했어요');
+  }
+  save('futsal_history_v3', historyLog);
+  renderLedger();
+});
+
+document.getElementById('btnCopyLedger').addEventListener('click', () => {
+  const yearGames = getYearHistory();
+  const totalGames = yearGames.length;
+  const counts = {};
+  members.forEach(m => { counts[m.name] = 0; });
+  yearGames.forEach(g => g.attendees.forEach(n => { counts[n] = (counts[n] || 0) + 1; }));
+  const lines = members.filter(m => !m.guest)
+    .sort((a, b) => (counts[b.name] || 0) - (counts[a.name] || 0))
+    .map(m => {
+      const c = counts[m.name] || 0;
+      const pct = totalGames ? Math.round((c / totalGames) * 100) : 0;
+      return `${m.name}: ${c}/${totalGames}회 (${pct}%)`;
+    });
+  showShareText(`[${lgYear}년 출석부 · 총 ${totalGames}경기]\n` + lines.join('\n'), 'ledgerShareBox');
+});
+
+
+function escHtml(str) {
+  return String(str).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+function buildTeamCrestSVG(name) {
+  const n = (name || '').trim();
+  const low = n.toLowerCase();
+  const palettes = [
+    { bg1: '#0d2818', bg2: '#15803d', accent: '#a3e635', icon: 'bolt' },   // turf & volt
+    { bg1: '#450a0a', bg2: '#dc2626', accent: '#fde047', icon: 'flame' },  // red / fire
+    { bg1: '#0c1e4a', bg2: '#2563eb', accent: '#38bdf8', icon: 'wings' },  // blue / sky
+    { bg1: '#111827', bg2: '#374151', accent: '#facc15', icon: 'crown' },  // black & gold
+    { bg1: '#422006', bg2: '#d97706', accent: '#fef08a', icon: 'star' },   // gold / sun
+    { bg1: '#2e1065', bg2: '#7c3aed', accent: '#e9d5ff', icon: 'shield' }  // purple
+  ];
+  let idx = 0;
+  if (/불|레드|파이어|화염|레드|red|fire|flame|호랑|타이거/.test(low)) idx = 1;
+  else if (/블루|스카이|바다|윙|blue|sky|wave|아쿠아|시원/.test(low)) idx = 2;
+  else if (/블랙|다크|나이트|흑|black|dark|knight|shadow/.test(low)) idx = 3;
+  else if (/골드|썬|스타|황금|gold|sun|star|킹/.test(low)) idx = 4;
+  else if (/퍼플|바이올렛|보라|purple/.test(low)) idx = 5;
+  else if (/그린|마루|에코|포레|잔디|green|eco/.test(low)) idx = 0;
+  else {
+    let h = 0;
+    for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0;
+    idx = h % palettes.length;
+  }
+  const p = palettes[idx];
+  const clean = n.replace(/FC|fc|풋살|팀|클럽/g, '').trim() || n;
+  const mono = clean.slice(0, 2).toUpperCase();
+  const motif = {
+    bolt: `<path d="M25 10 L17 22 H23 L19 34 L31 20 H24 Z" fill="${p.accent}" opacity="0.28"/>`,
+    flame: `<path d="M24 9 C28 15,32 19,30 26 C29 31,26 34,24 34 C20 34,17 30,18 24 C19 20,22 17,24 9 Z" fill="${p.accent}" opacity="0.28"/>`,
+    wings: `<path d="M10 18 Q18 14 24 22 Q30 14 38 18 Q31 25 24 26 Q17 25 10 18 Z" fill="${p.accent}" opacity="0.28"/>`,
+    crown: `<path d="M13 28 L15 16 L21 21 L24 13 L27 21 L33 16 L35 28 Z" fill="${p.accent}" opacity="0.28"/>`,
+    star: `<polygon points="24,10 27,19 36,19 29,24 32,33 24,28 16,33 19,24 12,19 21,19" fill="${p.accent}" opacity="0.28"/>`,
+    shield: `<circle cx="24" cy="22" r="10" stroke="${p.accent}" stroke-width="2" fill="none" opacity="0.32"/>`
+  }[p.icon];
+
+  return `<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="cg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="${p.bg1}"/>
+        <stop offset="100%" stop-color="${p.bg2}"/>
+      </linearGradient>
+    </defs>
+    <path d="M24 3 L42 9 V23 C42 34 33 41 24 45 C15 41 6 34 6 23 V9 Z" fill="url(#cg)" stroke="${p.accent}" stroke-width="2.5"/>
+    ${motif}
+    <text x="24" y="28" text-anchor="middle" fill="#ffffff" font-family="Do Hyeon, Pretendard, sans-serif" font-size="14" font-weight="800" letter-spacing="-0.5">${escHtml(mono)}</text>
+  </svg>`;
+}
+
+function renderTeamProfile() {
+  const titleEl = document.getElementById('teamTitleText');
+  const subEl = document.getElementById('teamSubText');
+  const crestEl = document.getElementById('teamCrest');
+  const setupEl = document.getElementById('teamSetupCard');
+  const inEl = document.getElementById('inTeamName');
+  const hasName = teamProfile && teamProfile.name && teamProfile.name.trim().length > 0;
+  if (hasName) {
+    const tName = teamProfile.name.trim();
+    titleEl.textContent = tName;
+    document.title = tName;
+    subEl.textContent = '출석 · 팀짜기 · 구장예약 · 출석부';
+    crestEl.innerHTML = buildTeamCrestSVG(tName);
+    crestEl.style.borderColor = 'transparent';
+    crestEl.style.background = 'transparent';
+    inEl.value = tName;
+    setupEl.classList.remove('open');
+  } else {
+    titleEl.textContent = 'FC 풋살 매니저';
+    document.title = 'FC 풋살 매니저';
+    subEl.textContent = '팀명을 등록하면 맞춤 엠블럼이 생성돼요';
+    crestEl.textContent = '⚽';
+    crestEl.style.borderColor = 'var(--volt)';
+    crestEl.style.background = '#0f1712';
+    setupEl.classList.add('open');
+  }
+}
+
+document.getElementById('teamCrest').addEventListener('click', () => {
+  document.getElementById('teamSetupCard').classList.toggle('open');
+});
+document.getElementById('btnOpenTeamSetup').addEventListener('click', () => {
+  document.getElementById('teamSetupCard').classList.toggle('open');
+});
+document.getElementById('btnCloseTeamSetup').addEventListener('click', () => {
+  document.getElementById('teamSetupCard').classList.remove('open');
+});
+document.getElementById('btnSaveTeamProfile').addEventListener('click', () => {
+  const name = document.getElementById('inTeamName').value.trim();
+  if (!name) { toast('팀명을 입력해 주세요'); return; }
+  teamProfile = { name };
+  save('futsal_team_profile_v3', teamProfile);
+  renderTeamProfile();
+  toast(name + ' 엠블럼을 생성했어요!');
+});
+
+function renderAll() {
+  renderTeamProfile();
+  renderDiffAlert();
+  renderAttendance();
+  renderBookings();
+  renderLedger();
+}
+
+renderAll();
+ensureTeams();
+</script>
+</body>
+</html>
