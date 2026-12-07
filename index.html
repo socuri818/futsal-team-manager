@@ -281,7 +281,6 @@
   .pos-PIVO { background: var(--red-soft); color: var(--red); }
   .pos-ALA { background: var(--blue-soft); color: var(--blue); }
   .pos-FIXO { background: var(--turf-soft); color: var(--turf); }
-  .pos-GK { background: var(--amber-soft); color: var(--amber); }
 
   .m-name { font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
   .m-sub { font-size: 11px; color: var(--muted); }
@@ -725,7 +724,6 @@ if ('serviceWorker' in navigator) {
         <button class="f-chip" data-pos="PIVO">피보(공격)</button>
         <button class="f-chip" data-pos="ALA">아라(윙)</button>
         <button class="f-chip" data-pos="FIXO">픽소(수비)</button>
-        <button class="f-chip" data-pos="GK">골레이로(GK)</button>
       </div>
 
       <div class="inline-form" id="ocrPreviewBox" style="flex-direction:column">
@@ -750,7 +748,6 @@ if ('serviceWorker' in navigator) {
           <option value="PIVO">피보(공격)</option>
           <option value="ALA" selected>아라(윙)</option>
           <option value="FIXO">픽소(수비)</option>
-          <option value="GK">골레이로(GK)</option>
         </select>
         <select class="sel" id="inTier">
           <option value="5">티어 5 (S)</option>
@@ -777,7 +774,7 @@ if ('serviceWorker' in navigator) {
       <div class="card-head">
         <div>
           <h2 class="card-title">참석자 팀짜기 (<span id="teamPoolCount">0</span>명)</h2>
-          <div class="sub">포지션(피보·아라·픽소·GK)과 티어를 맞춰 자동 분배해요</div>
+          <div class="sub">포지션(피보·아라·픽소)과 티어를 맞춰 자동 분배해요</div>
         </div>
       </div>
 
@@ -938,7 +935,7 @@ if ('serviceWorker' in navigator) {
 </div>
 
 <script>
-const POS_LABEL = { PIVO: '피보', ALA: '아라', FIXO: '픽소', GK: '골레이로' };
+const POS_LABEL = { PIVO: '피보', ALA: '아라', FIXO: '픽소' };
 const TIER_GRADE = { 5: 'S', 4: 'A', 3: 'B', 2: 'C', 1: 'D' };
 
 const DEFAULT_MATCH = {
@@ -952,12 +949,12 @@ const DEFAULT_MEMBERS = [
   { id: 1, name: '김민수', pos: 'ALA', tier: 3, guest: false, status: 'in' },
   { id: 2, name: '이준호', pos: 'PIVO', tier: 4, guest: false, status: 'in' },
   { id: 3, name: '박서준', pos: 'FIXO', tier: 3, guest: false, status: 'out' },
-  { id: 4, name: '정우성', pos: 'GK', tier: 2, guest: false, status: 'in' },
+  { id: 4, name: '정우성', pos: 'FIXO', tier: 2, guest: false, status: 'in' },
   { id: 5, name: '강지훈', pos: 'ALA', tier: 2, guest: false, status: 'out' },
   { id: 6, name: '조성민', pos: 'PIVO', tier: 5, guest: false, status: 'in' },
   { id: 7, name: '윤도현', pos: 'FIXO', tier: 4, guest: false, status: 'out' },
   { id: 8, name: '장현우', pos: 'ALA', tier: 3, guest: false, status: 'in' },
-  { id: 9, name: '한승우', pos: 'GK', tier: 3, guest: false, status: 'out' },
+  { id: 9, name: '한승우', pos: 'PIVO', tier: 3, guest: false, status: 'out' },
   { id: 10, name: '오세진', pos: 'PIVO', tier: 2, guest: false, status: 'in' },
   { id: 11, name: '최태준', pos: 'FIXO', tier: 5, guest: false, status: 'out' },
   { id: 12, name: '신동욱', pos: 'ALA', tier: 4, guest: false, status: 'in' }
@@ -987,7 +984,23 @@ function save(key, val) {
 
 let teamProfile = load('futsal_team_profile_v3', { name: '' });
 let match = load('futsal_match_v3', DEFAULT_MATCH);
-let members = load('futsal_members_v3', DEFAULT_MEMBERS);
+// 골레이로(GK) 포지션은 없어졌다. 예전에 저장됐거나 서버에 남은 GK·알 수 없는 포지션은 픽소(FIXO)로 맞춘다.
+const VALID_POS = ['PIVO', 'ALA', 'FIXO'];
+function normalizeMembers(list) {
+  if (!Array.isArray(list)) return [];
+  list.forEach(m => {
+    if (!m || typeof m !== 'object') return;
+    if (VALID_POS.indexOf(m.pos) < 0) m.pos = 'FIXO';
+  });
+  return list;
+}
+// 포지션 필터가 사라진 GK를 가리키고 있으면 '전체'로 되돌린다.
+function normalizePosFilter() {
+  if (VALID_POS.indexOf(posFilter) < 0) posFilter = 'ALL';
+  document.querySelectorAll('#posFilterBar .f-chip').forEach(x => x.classList.toggle('active', x.dataset.pos === posFilter));
+}
+let members = normalizeMembers(load('futsal_members_v3', DEFAULT_MEMBERS));
+// 기기 로컬 원본은 덮어쓰지 않는다(첫 동기화 백업이 원래 값을 보존하도록). 포지션은 메모리에서만 맞춘다.
 let bookings = load('futsal_bookings_v3', DEFAULT_BOOKINGS);
 let diffAlert = load('futsal_diff_alert_v3', null);
 let historyLog = load('futsal_history_v3', []);
@@ -1106,7 +1119,7 @@ function applyRemoteTeam(data) {
     backupLocalOnce();
     if (data.profile) { teamProfile = data.profile; writeLocalRaw('futsal_team_profile_v3', teamProfile); }
     if (data.match) { match = data.match; writeLocalRaw('futsal_match_v3', match); }
-    if (Array.isArray(data.members)) { members = data.members; writeLocalRaw('futsal_members_v3', members); }
+    if (Array.isArray(data.members)) { members = normalizeMembers(data.members); writeLocalRaw('futsal_members_v3', members); }
     if (Array.isArray(data.bookings)) { bookings = data.bookings; writeLocalRaw('futsal_bookings_v3', bookings); }
     if (Array.isArray(data.historyLog)) { historyLog = data.historyLog; writeLocalRaw('futsal_history_v3', historyLog); }
     if (data.ledgerAdj && typeof data.ledgerAdj === 'object') { ledgerAdj = data.ledgerAdj; writeLocalRaw('futsal_ledger_adj_v3', ledgerAdj); }
@@ -1281,8 +1294,8 @@ const POSTER_FONT = 'Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", -apple-s
 const POSTER_VOLT = '#B6F500';
 const TEAM_ACCENTS = ['#B6F500', '#38BDF8', '#FB923C'];
 const TEAM_NAMES = ['A팀', 'B팀', 'C팀'];
-const POS_ACCENT = { PIVO: '#FB7185', ALA: '#A3E635', FIXO: '#38BDF8', GK: '#FACC15' };
-const POS_SHORT = { PIVO: 'PIVO', ALA: 'ALA', FIXO: 'FIXO', GK: 'GK' };
+const POS_ACCENT = { PIVO: '#FB7185', ALA: '#A3E635', FIXO: '#38BDF8' };
+const POS_SHORT = { PIVO: 'PIVO', ALA: 'ALA', FIXO: 'FIXO' };
 
 function posterRGBA(hex, a) {
   let h = String(hex || '#FFFFFF').replace('#', '');
@@ -2102,6 +2115,8 @@ document.querySelectorAll('#posFilterBar .f-chip').forEach(ch => {
 
 // Attendance
 function renderAttendance() {
+  normalizeMembers(members);
+  normalizePosFilter();
   const ins = members.filter(m => m.status === 'in').length;
   const maybes = members.filter(m => m.status === 'maybe').length;
   const outs = members.filter(m => m.status === 'out').length;
@@ -2139,7 +2154,6 @@ function renderAttendance() {
           <option value="PIVO" ${m.pos==='PIVO'?'selected':''}>피보(공격)</option>
           <option value="ALA" ${m.pos==='ALA'?'selected':''}>아라(윙)</option>
           <option value="FIXO" ${m.pos==='FIXO'?'selected':''}>픽소(수비)</option>
-          <option value="GK" ${m.pos==='GK'?'selected':''}>골레이로(GK)</option>
         </select>
         <select class="sel ed-tier">
           <option value="5" ${m.tier===5?'selected':''}>티어 5 (S)</option>
@@ -2232,7 +2246,7 @@ document.querySelectorAll('#formatSeg button').forEach(b => {
 function buildBalancedTeams(count) {
   const pool = members.filter(m => m.status === 'in').slice();
   // Group by position so each position spreads evenly, highest tier first
-  const posOrder = { GK: 0, FIXO: 1, ALA: 2, PIVO: 3 };
+  const posOrder = { FIXO: 0, ALA: 1, PIVO: 2 };
   pool.sort((a, b) => {
     if (posOrder[a.pos] !== posOrder[b.pos]) return posOrder[a.pos] - posOrder[b.pos];
     return (b.tier + Math.random() * 0.35) - (a.tier + Math.random() * 0.35);
@@ -2300,7 +2314,7 @@ function renderTeams() {
 
   teams.forEach((team, ti) => {
     const avg = team.length ? (team.reduce((s, p) => s + p.tier, 0) / team.length).toFixed(1) : '0.0';
-    const posCounts = ['PIVO', 'ALA', 'FIXO', 'GK']
+    const posCounts = ['PIVO', 'ALA', 'FIXO']
       .map(pos => {
         const c = team.filter(p => p.pos === pos).length;
         return c > 0 ? `${POS_LABEL[pos]}${c}` : '';
@@ -2795,11 +2809,11 @@ document.getElementById('inExcelFile').addEventListener('change', async (e) => {
         return;
       }
       if (!members.some(x => x.name === name)) {
-        const POS_ORDER = ['PIVO', 'ALA', 'FIXO', 'GK'];
+        const POS_ORDER = ['PIVO', 'ALA', 'FIXO'];
         members.push({
           id: Date.now() + importedCount,
           name,
-          pos: POS_ORDER[importedCount % 4],
+          pos: POS_ORDER[importedCount % POS_ORDER.length],
           tier: 3,
           guest: false,
           status: 'out'
@@ -3047,7 +3061,7 @@ document.getElementById('btnApplyRoster').addEventListener('click', () => {
   const names = [];
   pushUniqueNames(names, raw.split(/[,\n]/).map(x => x.trim()).filter(Boolean));
   if (!names.length) { toast('팀원 이름을 입력해 주세요'); return; }
-  const POS_ORDER = ['PIVO', 'ALA', 'FIXO', 'GK'];
+  const POS_ORDER = ['PIVO', 'ALA', 'FIXO'];
   const offset = Math.floor(Math.random() * POS_ORDER.length);
   members = names.map((name, i) => ({
     id: Date.now() + i,
