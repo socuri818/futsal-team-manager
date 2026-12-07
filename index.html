@@ -1487,11 +1487,9 @@ function drawPosterCourtLines(ctx, w, h) {
   ctx.arc(w / 2, h - inset, R, 1.22 * Math.PI, 1.78 * Math.PI);
   ctx.stroke();
   ctx.restore();
-  // 골대
+  // 골대 (하단은 푸터와 겹치므로 상단만)
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
   posterPath(ctx, w / 2 - 24, inset - 4, 48, 8, 2);
-  ctx.stroke();
-  posterPath(ctx, w / 2 - 24, h - inset - 4, 48, 8, 2);
   ctx.stroke();
   // 코너 아크
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
@@ -1717,7 +1715,7 @@ function drawPosterContent(ctx, m) {
       ctx.fillText(String(c.n), x + 14, y + 40);
       ctx.font = '700 10.5px ' + F;
       ctx.fillStyle = 'rgba(230, 242, 235, 0.62)';
-      ctx.fillText(c.label + ' (명)', x + 14, y + 56);
+      ctx.fillText(c.label, x + 14, y + 56);
     });
     y += cardH + 24;
 
