@@ -1747,34 +1747,44 @@ document.getElementById('inPollImage').addEventListener('change', async (e) => {
       }
     });
     const words = (res.data && res.data.words) || [];
-    // Find column headers (참석 / 보류 / 불참) by x position if laid out in columns
-    let xIn = null, xMaybe = null, xOut = null;
+    // Vertical section classification (KakaoTalk polls stack sections top-to-bottom:
+    // a date/time/place header like "12/13 (일) 6-8시 마루공원2", then the 참석 names,
+    // then 보류, then 불참). Each name belongs to the nearest section header above it,
+    // and names with no section header above them are 참석.
+    const sections = [];
     for (const wd of words) {
       const t = (wd.text || '').trim();
-      const cx = (wd.bbox.x0 + wd.bbox.x1) / 2;
-      if (/참석/.test(t) && xIn === null) xIn = cx;
-      else if (/보류|미정/.test(t) && xMaybe === null) xMaybe = cx;
-      else if (/불참/.test(t) && xOut === null) xOut = cx;
+      const hm = t.match(/^(참석|보류|미정|불참|미참)/);
+      if (!hm) continue;
+      sections.push({
+        y: (wd.bbox.y0 + wd.bbox.y1) / 2,
+        x: (wd.bbox.x0 + wd.bbox.x1) / 2,
+        kind: /^(보류|미정)/.test(hm[1]) ? 'maybe' : (/^(불참|미참)/.test(hm[1]) ? 'out' : 'in')
+      });
     }
+    const sectionFor = (cy, cx) => {
+      const above = sections.filter(s => s.y <= cy);
+      if (!above.length) return 'in';
+      const yMax = Math.max(...above.map(s => s.y));
+      const sameRow = above.filter(s => yMax - s.y <= 8);
+      if (sameRow.length === 1) return sameRow[0].kind;
+      // several headers share one row (columns): take the horizontally nearest one
+      return sameRow.reduce((a, b) => Math.abs(b.x - cx) < Math.abs(a.x - cx) ? b : a).kind;
+    };
     const inList = [], maybeList = [], outList = [];
     const seen = new Set();
-    for (const wd of words) {
-      const matched = matchKnownMember(wd.text || '');
+    const sortedWords = [...words].sort((a, b) => a.bbox.y0 - b.bbox.y0 || a.bbox.x0 - b.bbox.x0);
+    for (const wd of sortedWords) {
+      const t = (wd.text || '').trim();
+      if (/^(참석|보류|미정|불참|미참)$/.test(t)) continue;
+      if (/\d{1,2}\/\d{1,2}|시$|공원|풋살/.test(t)) continue;
+      const matched = matchKnownMember(t);
       if (!matched || seen.has(matched)) continue;
       seen.add(matched);
-      const cx = (wd.bbox.x0 + wd.bbox.x1) / 2;
-      if (xIn !== null && (xMaybe !== null || xOut !== null)) {
-        const dists = [
-          { k: 'in', d: Math.abs(cx - xIn) },
-          { k: 'maybe', d: xMaybe !== null ? Math.abs(cx - xMaybe) : Infinity },
-          { k: 'out', d: xOut !== null ? Math.abs(cx - xOut) : Infinity }
-        ].sort((a, b) => a.d - b.d);
-        if (dists[0].k === 'in') inList.push(matched);
-        else if (dists[0].k === 'maybe') maybeList.push(matched);
-        else outList.push(matched);
-      } else {
-        inList.push(matched);
-      }
+      const kind = sectionFor((wd.bbox.y0 + wd.bbox.y1) / 2, (wd.bbox.x0 + wd.bbox.x1) / 2);
+      if (kind === 'maybe') maybeList.push(matched);
+      else if (kind === 'out') outList.push(matched);
+      else inList.push(matched);
     }
     document.getElementById('ocrInNames').value = inList.join(', ');
     document.getElementById('ocrMaybeNames').value = maybeList.join(', ');
