@@ -1730,19 +1730,25 @@ document.getElementById('btnSaveTeamProfile').addEventListener('click', () => {
 const ROSTER_UI_WORDS = /^(대화상대|대화|상대|나|초대하기|초대|방장|부방장|오픈채팅|프로필|검색|멤버|참여자|명|인원)$/;
 
 // 낱말 상자에서 카톡 UI 글자를 걷어내고 2~4자 한글 이름과 3~12자 영문 이름만 남긴다.
+const ROSTER_POS_WORDS = /^(피보|아라|픽소|골레이로|골레이토)$/;
+
+function isRosterName(w) {
+  return /^[가-힣]{2,4}$/.test(w) && !ROSTER_UI_WORDS.test(w) && !SECTION_STOP_WORDS.test(w) && !ROSTER_POS_WORDS.test(w);
+}
+
 function extractRosterNames(tokens) {
   const out = [];
   for (const t of tokens) {
     const raw = String(t.text || '').trim();
     if (!raw) continue;
-    if (/[0-9]/.test(raw)) continue;
-    if (/[.,:;!?()[\]<>@#%&*+=/\\|~^"'`]/.test(raw)) continue;
-    const korean = raw.replace(/[^가-힣]/g, '');
-    const latin = raw.replace(/[^A-Za-z]/g, '');
-    let name = null;
-    if (/^[가-힣]{2,4}$/.test(korean) && !ROSTER_UI_WORDS.test(korean) && !SECTION_STOP_WORDS.test(korean)) name = korean;
-    else if (/^[A-Za-z]{3,12}$/.test(latin)) name = latin;
-    if (name) out.push(name);
+    // 1) 토큰 전체가 깨끗한 이름이면 그대로
+    if (isRosterName(raw)) { out.push(raw); continue; }
+    // 2) 이름 옆에 티어·뱃지·숫자가 붙어 한 덩어리로 읽혔으면 안쪽 2~4자 한글 중 가장 긴 것을 살린다
+    const runs = raw.match(/[가-힣]{2,4}/g) || [];
+    const pick = runs.filter(isRosterName).sort((a, b) => b.length - a.length)[0];
+    if (pick) { out.push(pick); continue; }
+    // 3) 영문 닉네임은 토큰이 영문뿐일 때만
+    if (/^[A-Za-z]{3,12}$/.test(raw)) out.push(raw);
   }
   return out;
 }
