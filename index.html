@@ -816,19 +816,222 @@ const DEFAULT_MATCH = {
 };
 
 const DEFAULT_MEMBERS = [
-  { id: 1, name: '솤리', pos: 'ALA', tier: 4, guest: false, status: 'in' },
-  { id: 2, name: '김도현', pos: 'PIVO', tier: 5, guest: false, status: 'in' },
-  { id: 3, name: '박준영', pos: 'FIXO', tier: 4, guest: false, status: 'in' },
-  { id: 4, name: '이태훈', pos: 'GK', tier: 4, guest: false, status: 'in' },
-  { id: 5, name: '정우성', pos: 'ALA', tier: 3, guest: false, status: 'in' },
-  { id: 6, name: '최민재', pos: 'FIXO', tier: 3, guest: false, status: 'in' },
-  { id: 7, name: '한지훈', pos: 'PIVO', tier: 3, guest: false, status: 'in' },
-  { id: 8, name: '오세진', pos: 'ALA', tier: 2, guest: false, status: 'in' },
-  { id: 9, name: '강현우', pos: 'FIXO', tier: 4, guest: false, status: 'in' },
-  { id: 10, name: '윤재민', pos: 'PIVO', tier: 2, guest: false, status: 'in' },
-  { id: 11, name: '송승호', pos: 'ALA', tier: 3, guest: false, status: 'in' },
-  { id: 12, name: '임성빈', pos: 'GK', tier: 3, guest: false, status: 'in' },
-  { id: 13, name: '용병1', pos: 'ALA', tier: 3, guest: true, status: 'maybe' }
+  {
+    "id": 1,
+    "name": "채석훈",
+    "pos": "ALA",
+    "tier": 5,
+    "guest": false,
+    "status": "in"
+  },
+  {
+    "id": 2,
+    "name": "강혁구",
+    "pos": "ALA",
+    "tier": 2,
+    "guest": false,
+    "status": "out"
+  },
+  {
+    "id": 3,
+    "name": "경복",
+    "pos": "FIXO",
+    "tier": 3,
+    "guest": false,
+    "status": "in"
+  },
+  {
+    "id": 4,
+    "name": "고겸",
+    "pos": "PIVO",
+    "tier": 4,
+    "guest": false,
+    "status": "out"
+  },
+  {
+    "id": 5,
+    "name": "김대곤",
+    "pos": "ALA",
+    "tier": 2,
+    "guest": false,
+    "status": "out"
+  },
+  {
+    "id": 6,
+    "name": "김동인",
+    "pos": "FIXO",
+    "tier": 3,
+    "guest": false,
+    "status": "out"
+  },
+  {
+    "id": 7,
+    "name": "김민규",
+    "pos": "FIXO",
+    "tier": 3,
+    "guest": false,
+    "status": "in"
+  },
+  {
+    "id": 8,
+    "name": "김영준",
+    "pos": "ALA",
+    "tier": 2,
+    "guest": false,
+    "status": "out"
+  },
+  {
+    "id": 9,
+    "name": "김영혁",
+    "pos": "ALA",
+    "tier": 1,
+    "guest": false,
+    "status": "out"
+  },
+  {
+    "id": 10,
+    "name": "김정만",
+    "pos": "PIVO",
+    "tier": 3,
+    "guest": false,
+    "status": "maybe"
+  },
+  {
+    "id": 11,
+    "name": "김주민",
+    "pos": "ALA",
+    "tier": 3,
+    "guest": false,
+    "status": "out"
+  },
+  {
+    "id": 12,
+    "name": "김진욱",
+    "pos": "ALA",
+    "tier": 2,
+    "guest": false,
+    "status": "maybe"
+  },
+  {
+    "id": 13,
+    "name": "김태영",
+    "pos": "GK",
+    "tier": 3,
+    "guest": false,
+    "status": "out"
+  },
+  {
+    "id": 14,
+    "name": "노지웅",
+    "pos": "ALA",
+    "tier": 3,
+    "guest": false,
+    "status": "out"
+  },
+  {
+    "id": 15,
+    "name": "박성준",
+    "pos": "PIVO",
+    "tier": 5,
+    "guest": false,
+    "status": "out"
+  },
+  {
+    "id": 16,
+    "name": "박진",
+    "pos": "ALA",
+    "tier": 4,
+    "guest": false,
+    "status": "out"
+  },
+  {
+    "id": 17,
+    "name": "서정일",
+    "pos": "GK",
+    "tier": 2,
+    "guest": false,
+    "status": "in"
+  },
+  {
+    "id": 18,
+    "name": "송지현",
+    "pos": "ALA",
+    "tier": 4,
+    "guest": false,
+    "status": "out"
+  },
+  {
+    "id": 19,
+    "name": "신동호",
+    "pos": "PIVO",
+    "tier": 4,
+    "guest": false,
+    "status": "out"
+  },
+  {
+    "id": 20,
+    "name": "심유미",
+    "pos": "FIXO",
+    "tier": 1,
+    "guest": false,
+    "status": "out"
+  },
+  {
+    "id": 21,
+    "name": "영중",
+    "pos": "PIVO",
+    "tier": 3,
+    "guest": false,
+    "status": "out"
+  },
+  {
+    "id": 22,
+    "name": "우재",
+    "pos": "FIXO",
+    "tier": 3,
+    "guest": false,
+    "status": "out"
+  },
+  {
+    "id": 23,
+    "name": "이동준",
+    "pos": "FIXO",
+    "tier": 2,
+    "guest": false,
+    "status": "out"
+  },
+  {
+    "id": 24,
+    "name": "임진권",
+    "pos": "PIVO",
+    "tier": 4,
+    "guest": false,
+    "status": "out"
+  },
+  {
+    "id": 25,
+    "name": "정다니엘",
+    "pos": "GK",
+    "tier": 5,
+    "guest": false,
+    "status": "out"
+  },
+  {
+    "id": 26,
+    "name": "주현진",
+    "pos": "FIXO",
+    "tier": 4,
+    "guest": false,
+    "status": "in"
+  },
+  {
+    "id": 27,
+    "name": "SooJin",
+    "pos": "PIVO",
+    "tier": 3,
+    "guest": false,
+    "status": "out"
+  }
 ];
 
 const DEFAULT_BOOKINGS = [
@@ -1711,11 +1914,11 @@ document.getElementById('btnCloseOcr').addEventListener('click', () => {
 
 function matchKnownMember(token) {
   const clean = token.replace(/[^가-힣a-zA-Z]/g, '');
-  if (clean.length < 2) return null;
+  if (clean.length < 2 || clean.length > 8) return null;
+  if (/^(참석|참여|보류|미정|불참|미참|투표|마감|인원|구장|풋살|축구|공원|일요일|토요일|월요일|화요일|수요일|목요일|금요일)$/.test(clean)) return null;
   for (const m of members) {
     if (m.name.toLowerCase() === clean.toLowerCase()) return m.name;
   }
-  // 1-char fuzzy match for Korean 3-char names
   if (clean.length === 3) {
     for (const m of members) {
       if (m.name.length === 3) {
@@ -1725,6 +1928,8 @@ function matchKnownMember(token) {
       }
     }
   }
+  // Keep clean 2~4 char Korean names even if not in members yet
+  if (/^[가-힣]{2,4}$/.test(clean)) return clean;
   return null;
 }
 
