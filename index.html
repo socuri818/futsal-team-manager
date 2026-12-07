@@ -602,6 +602,7 @@ if ('serviceWorker' in navigator) {
       </div>
       <div class="sub" id="syncInviteLink" style="margin-top:6px;word-break:break-all"></div>
       <div class="sub" id="syncLastAt" style="margin-top:2px"></div>
+      <div class="sub" style="margin-top:2px">이 기기의 기존 기록은 첫 동기화 때 자동으로 백업돼요</div>
     </div>
   </div>
 
@@ -1021,10 +1022,26 @@ function buildTeamPayload() {
 function writeLocalRaw(key, val) {
   try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
 }
+// 처음 서버 데이터를 받을 때 이 기기의 기존 기록을 한 번만 백업해 둔다(덮어쓰기 사고 방지)
+function backupLocalOnce() {
+  try {
+    if (localStorage.getItem('futsal_pre_sync_backup_v3')) return;
+    localStorage.setItem('futsal_pre_sync_backup_v3', JSON.stringify({
+      savedAt: new Date().toISOString(),
+      profile: load('futsal_team_profile_v3', null),
+      match: load('futsal_match_v3', null),
+      members: load('futsal_members_v3', null),
+      bookings: load('futsal_bookings_v3', null),
+      historyLog: load('futsal_history_v3', null),
+      ledgerAdj: load('futsal_ledger_adj_v3', null)
+    }));
+  } catch (e) {}
+}
 function applyRemoteTeam(data) {
   if (!data) return;
   suppressSyncPush = true;
   try {
+    backupLocalOnce();
     if (data.profile) { teamProfile = data.profile; writeLocalRaw('futsal_team_profile_v3', teamProfile); }
     if (data.match) { match = data.match; writeLocalRaw('futsal_match_v3', match); }
     if (Array.isArray(data.members)) { members = data.members; writeLocalRaw('futsal_members_v3', members); }
