@@ -727,7 +727,6 @@
           <select class="sel" id="inBkEnd"></select>
         </div>
         <input class="inp" id="inBkPlace" placeholder="구장명 (예: 마루공원 2풋살장)" />
-        <input class="inp" id="inBkFee" type="number" placeholder="대관료(원)" />
         <input class="inp" id="inBkNote" placeholder="예약자·메모 (예: 채석훈 · 주차가능)" />
         <select class="sel" id="inBkStatus">
           <option value="confirmed">예약확정</option>
@@ -1020,10 +1019,8 @@ document.getElementById('btnSaveMatch').addEventListener('click', () => {
   const st = document.getElementById('inMatchStart').value;
   const ed = document.getElementById('inMatchEnd').value;
   const p = document.getElementById('inMatchPlace').value.trim();
-  const fee = parseInt(document.getElementById('inMatchFee').value, 10);
   if (rawDate) match.date = formatDateTimeRange(rawDate, st, ed);
   if (p) match.place = p;
-  if (!isNaN(fee) && fee >= 0) match.fee = fee;
   save('futsal_match_v3', match);
   document.getElementById('matchEditForm').classList.remove('open');
   renderMatch();
@@ -1390,7 +1387,7 @@ document.getElementById('btnAddBooking').addEventListener('click', () => {
   const status = document.getElementById('inBkStatus').value;
   if (!rawDate || !place) { toast('날짜와 구장명을 입력해 주세요'); return; }
   const date = formatDateTimeRange(rawDate, st, ed);
-  bookings.unshift({ id: Date.now(), date, place, fee, note, status });
+  bookings.unshift({ id: Date.now(), date, place, note, status });
   save('futsal_bookings_v3', bookings);
   document.getElementById('inBkPlace').value = '';
   document.getElementById('inBkNote').value = '';
