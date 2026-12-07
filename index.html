@@ -547,6 +547,20 @@ if ('serviceWorker' in navigator) {
       <input class="inp" id="inTeamName" placeholder="예: FC 마루, 불꽃 풋살, 블루윙즈" maxlength="20" />
       <button class="btn-primary" id="btnSaveTeamProfile">엠블럼 생성</button>
     </div>
+    <div class="sub" style="margin-top:12px">카카오톡 단톡방 멤버 목록 캡처를 올리면 이름만 골라 팀원 명단을 세팅해요. (1~3장까지 한 번에)</div>
+    <div class="team-setup-row">
+      <button class="btn-secondary" id="btnUploadRoster" type="button" style="flex:1">📷 단톡방 명단 캡처로 팀원 세팅</button>
+      <input type="file" id="inRosterImages" accept="image/*" multiple style="display:none" />
+    </div>
+    <div id="rosterOcrStatus" style="display:none;font-size:12px;font-weight:800;color:var(--turf);margin-top:8px"></div>
+    <div class="inline-form" id="rosterOcrBox" style="flex-direction:column">
+      <div style="font-size:11.5px;color:var(--muted)">인식된 이름을 확인/수정한 뒤 적용하세요 (쉼표 구분)</div>
+      <input class="inp" id="rosterOcrNames" style="width:100%" placeholder="이름1, 이름2, 이름3 ..." />
+      <div class="btn-row" style="justify-content:flex-end;margin-top:4px">
+        <button class="btn-secondary" id="btnCloseRosterOcr" type="button">닫기</button>
+        <button class="btn-primary" id="btnApplyRoster" type="button">팀원 명단 적용</button>
+      </div>
+    </div>
   </div>
 
   <div class="tabs" role="tablist">
@@ -741,7 +755,7 @@ if ('serviceWorker' in navigator) {
           <select class="sel" id="inBkEnd"></select>
         </div>
         <input class="inp" id="inBkPlace" placeholder="구장명 (예: 마루공원 2풋살장)" />
-        <input class="inp" id="inBkNote" placeholder="예약자·메모 (예: 채석훈 · 주차가능)" />
+        <input class="inp" id="inBkNote" placeholder="예약자·메모 (예: 김민수 · 주차가능)" />
         <select class="sel" id="inBkStatus">
           <option value="confirmed">예약확정</option>
           <option value="pending">대기중</option>
@@ -816,227 +830,23 @@ const DEFAULT_MATCH = {
 };
 
 const DEFAULT_MEMBERS = [
-  {
-    "id": 1,
-    "name": "채석훈",
-    "pos": "ALA",
-    "tier": 5,
-    "guest": false,
-    "status": "in"
-  },
-  {
-    "id": 2,
-    "name": "강혁구",
-    "pos": "ALA",
-    "tier": 2,
-    "guest": false,
-    "status": "out"
-  },
-  {
-    "id": 3,
-    "name": "경복",
-    "pos": "FIXO",
-    "tier": 3,
-    "guest": false,
-    "status": "in"
-  },
-  {
-    "id": 4,
-    "name": "고겸",
-    "pos": "PIVO",
-    "tier": 4,
-    "guest": false,
-    "status": "out"
-  },
-  {
-    "id": 5,
-    "name": "김대곤",
-    "pos": "ALA",
-    "tier": 2,
-    "guest": false,
-    "status": "out"
-  },
-  {
-    "id": 6,
-    "name": "김동인",
-    "pos": "FIXO",
-    "tier": 3,
-    "guest": false,
-    "status": "out"
-  },
-  {
-    "id": 7,
-    "name": "김민규",
-    "pos": "FIXO",
-    "tier": 3,
-    "guest": false,
-    "status": "in"
-  },
-  {
-    "id": 8,
-    "name": "김영준",
-    "pos": "ALA",
-    "tier": 2,
-    "guest": false,
-    "status": "out"
-  },
-  {
-    "id": 9,
-    "name": "김영혁",
-    "pos": "ALA",
-    "tier": 1,
-    "guest": false,
-    "status": "out"
-  },
-  {
-    "id": 10,
-    "name": "김정만",
-    "pos": "PIVO",
-    "tier": 3,
-    "guest": false,
-    "status": "maybe"
-  },
-  {
-    "id": 11,
-    "name": "김주민",
-    "pos": "ALA",
-    "tier": 3,
-    "guest": false,
-    "status": "out"
-  },
-  {
-    "id": 12,
-    "name": "김진욱",
-    "pos": "ALA",
-    "tier": 2,
-    "guest": false,
-    "status": "maybe"
-  },
-  {
-    "id": 13,
-    "name": "김태영",
-    "pos": "GK",
-    "tier": 3,
-    "guest": false,
-    "status": "out"
-  },
-  {
-    "id": 14,
-    "name": "노지웅",
-    "pos": "ALA",
-    "tier": 3,
-    "guest": false,
-    "status": "out"
-  },
-  {
-    "id": 15,
-    "name": "박성준",
-    "pos": "PIVO",
-    "tier": 5,
-    "guest": false,
-    "status": "out"
-  },
-  {
-    "id": 16,
-    "name": "박진",
-    "pos": "ALA",
-    "tier": 4,
-    "guest": false,
-    "status": "out"
-  },
-  {
-    "id": 17,
-    "name": "서정일",
-    "pos": "GK",
-    "tier": 2,
-    "guest": false,
-    "status": "in"
-  },
-  {
-    "id": 18,
-    "name": "송지현",
-    "pos": "ALA",
-    "tier": 4,
-    "guest": false,
-    "status": "out"
-  },
-  {
-    "id": 19,
-    "name": "신동호",
-    "pos": "PIVO",
-    "tier": 4,
-    "guest": false,
-    "status": "out"
-  },
-  {
-    "id": 20,
-    "name": "심유미",
-    "pos": "FIXO",
-    "tier": 1,
-    "guest": false,
-    "status": "out"
-  },
-  {
-    "id": 21,
-    "name": "영중",
-    "pos": "PIVO",
-    "tier": 3,
-    "guest": false,
-    "status": "out"
-  },
-  {
-    "id": 22,
-    "name": "우재",
-    "pos": "FIXO",
-    "tier": 3,
-    "guest": false,
-    "status": "out"
-  },
-  {
-    "id": 23,
-    "name": "이동준",
-    "pos": "FIXO",
-    "tier": 2,
-    "guest": false,
-    "status": "out"
-  },
-  {
-    "id": 24,
-    "name": "임진권",
-    "pos": "PIVO",
-    "tier": 4,
-    "guest": false,
-    "status": "out"
-  },
-  {
-    "id": 25,
-    "name": "정다니엘",
-    "pos": "GK",
-    "tier": 5,
-    "guest": false,
-    "status": "out"
-  },
-  {
-    "id": 26,
-    "name": "주현진",
-    "pos": "FIXO",
-    "tier": 4,
-    "guest": false,
-    "status": "in"
-  },
-  {
-    "id": 27,
-    "name": "SooJin",
-    "pos": "PIVO",
-    "tier": 3,
-    "guest": false,
-    "status": "out"
-  }
+  { id: 1, name: '김민수', pos: 'ALA', tier: 3, guest: false, status: 'in' },
+  { id: 2, name: '이준호', pos: 'PIVO', tier: 4, guest: false, status: 'in' },
+  { id: 3, name: '박서준', pos: 'FIXO', tier: 3, guest: false, status: 'out' },
+  { id: 4, name: '정우성', pos: 'GK', tier: 2, guest: false, status: 'in' },
+  { id: 5, name: '강지훈', pos: 'ALA', tier: 2, guest: false, status: 'out' },
+  { id: 6, name: '조성민', pos: 'PIVO', tier: 5, guest: false, status: 'in' },
+  { id: 7, name: '윤도현', pos: 'FIXO', tier: 4, guest: false, status: 'out' },
+  { id: 8, name: '장현우', pos: 'ALA', tier: 3, guest: false, status: 'in' },
+  { id: 9, name: '한승우', pos: 'GK', tier: 3, guest: false, status: 'out' },
+  { id: 10, name: '오세진', pos: 'PIVO', tier: 2, guest: false, status: 'in' },
+  { id: 11, name: '최태준', pos: 'FIXO', tier: 5, guest: false, status: 'out' },
+  { id: 12, name: '신동욱', pos: 'ALA', tier: 4, guest: false, status: 'in' }
 ];
 
 const DEFAULT_BOOKINGS = [
   { id: 1, date: '2026.12.13 (일) 07:00~09:00', place: '에코파크 풋살장', fee: 120000, note: '솤리 예약 · 서울시 공공예약', status: 'confirmed' },
-  { id: 2, date: '2026.12.20 (일) 07:00~09:00', place: '마루공원 2풋살장', fee: 100000, note: '김도현 예약 · 오픈 대기', status: 'pending' },
+  { id: 2, date: '2026.12.20 (일) 07:00~09:00', place: '마루공원 2풋살장', fee: 100000, note: '김민수 예약 · 오픈 대기', status: 'pending' },
   { id: 3, date: '2026.12.27 (일) 07:00~09:00', place: '성남 탄천변 B구장', fee: 80000, note: '11대11 친선전 문의중', status: 'pending' }
 ];
 
@@ -1914,6 +1724,104 @@ document.getElementById('btnSaveTeamProfile').addEventListener('click', () => {
   save('futsal_team_profile_v3', teamProfile);
   renderTeamProfile();
   toast(name + ' 엠블럼을 생성했어요!');
+});
+
+// 카카오톡 단톡방 멤버 목록 캡처 → 팀원 명단 OCR
+const ROSTER_UI_WORDS = /^(대화상대|대화|상대|나|초대하기|초대|방장|부방장|오픈채팅|프로필|검색|멤버|참여자|명|인원)$/;
+
+// 낱말 상자에서 카톡 UI 글자를 걷어내고 2~4자 한글 이름과 3~12자 영문 이름만 남긴다.
+function extractRosterNames(tokens) {
+  const out = [];
+  for (const t of tokens) {
+    const raw = String(t.text || '').trim();
+    if (!raw) continue;
+    if (/[0-9]/.test(raw)) continue;
+    if (/[.,:;!?()[\]<>@#%&*+=/\\|~^"'`]/.test(raw)) continue;
+    const korean = raw.replace(/[^가-힣]/g, '');
+    const latin = raw.replace(/[^A-Za-z]/g, '');
+    let name = null;
+    if (/^[가-힣]{2,4}$/.test(korean) && !ROSTER_UI_WORDS.test(korean) && !SECTION_STOP_WORDS.test(korean)) name = korean;
+    else if (/^[A-Za-z]{3,12}$/.test(latin)) name = latin;
+    if (name) out.push(name);
+  }
+  return out;
+}
+
+function pushUniqueNames(target, names) {
+  for (const n of names) if (!target.includes(n)) target.push(n);
+}
+
+document.getElementById('btnUploadRoster').addEventListener('click', () => {
+  document.getElementById('inRosterImages').click();
+});
+document.getElementById('btnCloseRosterOcr').addEventListener('click', () => {
+  document.getElementById('rosterOcrBox').classList.remove('open');
+});
+
+document.getElementById('inRosterImages').addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files || []);
+  e.target.value = '';
+  if (!files.length) return;
+  const box = document.getElementById('rosterOcrBox');
+  const statusEl = document.getElementById('rosterOcrStatus');
+  const namesEl = document.getElementById('rosterOcrNames');
+  box.classList.remove('open');
+  statusEl.style.display = 'block';
+  statusEl.textContent = '📷 캡처 ' + files.length + '장에서 이름을 읽고 있어요... (처음엔 몇 초 걸릴 수 있어요)';
+  try {
+    if (!window.Tesseract) throw new Error('OCR 엔진을 불러오지 못했어요');
+    const names = [];
+    for (let i = 0; i < files.length; i++) {
+      const img = await loadImageEl(files[i]);
+      const passes = [
+        { label: '1/2', scale: 2.5, gray: true },
+        { label: '2/2', scale: 2.5, gray: false }
+      ];
+      for (const pass of passes) {
+        statusEl.textContent = '📷 ' + (i + 1) + '/' + files.length + '장 이름 인식 중... (' + pass.label + ')';
+        const canvas = drawOcrCanvas(img, pass.scale, pass.gray);
+        const res = await window.Tesseract.recognize(canvas, 'kor+eng', {
+          tessedit_pageseg_mode: '3',
+          logger: m => {
+            if (m.status === 'recognizing text') {
+              statusEl.textContent = '📷 ' + (i + 1) + '/' + files.length + '장 이름 인식 중... (' + pass.label + ') ' + Math.round((m.progress || 0) * 100) + '%';
+            }
+          }
+        });
+        pushUniqueNames(names, extractRosterNames(buildOcrTokens(res.data && res.data.words)));
+      }
+    }
+    if (!names.length) throw new Error('이름을 찾지 못했어요. 명단이 잘 보이는 캡처로 다시 시도해 주세요');
+    namesEl.value = names.join(', ');
+    statusEl.textContent = '✅ ' + names.length + '명 인식 완료 — 확인 후 적용을 눌러 주세요';
+    box.classList.add('open');
+  } catch (err) {
+    statusEl.textContent = '⚠️ 이미지 인식 중 오류가 났어요: ' + (err.message || err);
+  }
+});
+
+document.getElementById('btnApplyRoster').addEventListener('click', () => {
+  const raw = document.getElementById('rosterOcrNames').value || '';
+  const names = [];
+  pushUniqueNames(names, raw.split(/[,\n]/).map(x => x.trim()).filter(Boolean));
+  if (!names.length) { toast('팀원 이름을 입력해 주세요'); return; }
+  const POS_ORDER = ['PIVO', 'ALA', 'FIXO', 'GK'];
+  const offset = Math.floor(Math.random() * POS_ORDER.length);
+  members = names.map((name, i) => ({
+    id: Date.now() + i,
+    name,
+    pos: POS_ORDER[(i + offset) % POS_ORDER.length],
+    tier: 2 + Math.floor(Math.random() * 3),
+    guest: false,
+    status: 'out'
+  }));
+  save('futsal_members_v3', members);
+  teams = [];
+  document.getElementById('rosterOcrBox').classList.remove('open');
+  document.getElementById('rosterOcrStatus').style.display = 'none';
+  document.getElementById('teamSetupCard').classList.remove('open');
+  renderAll();
+  toast(names.length + '명의 팀원을 세팅했어요!');
 });
 
 
