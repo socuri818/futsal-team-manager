@@ -1,4 +1,4 @@
-const CACHE = 'futsal-pwa-v7';
+const CACHE = 'futsal-pwa-v8';
 const ASSETS = ['./', './index.html', './sad-ball.png', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

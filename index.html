@@ -66,7 +66,7 @@
   .wrap {
     max-width: 920px;
     margin: 0 auto;
-    padding: 14px 14px calc(92px + env(safe-area-inset-bottom));
+    padding: calc(20px + env(safe-area-inset-top)) 14px calc(92px + env(safe-area-inset-bottom));
   }
   .header {
     display: flex; align-items: center; justify-content: space-between;
@@ -534,7 +534,6 @@ if ('serviceWorker' in navigator) {
         <div class="sub" id="teamSubText">팀명을 등록하면 맞춤 엠블럼이 생성돼요</div>
       </div>
     </div>
-    <button class="pill-btn" id="btnResetDemo">샘플 초기화</button>
   </div>
 
   <div class="team-setup" id="teamSetupCard">
@@ -1441,20 +1440,7 @@ document.getElementById('btnCopyBookings').addEventListener('click', () => {
   showShareText('[구장 예약 일정]\n' + (lines.join('\n') || '예정된 경기 없음'), 'bookingShareBox');
 });
 
-document.getElementById('btnResetDemo').addEventListener('click', () => {
-  match = JSON.parse(JSON.stringify(DEFAULT_MATCH));
-  members = JSON.parse(JSON.stringify(DEFAULT_MEMBERS));
-  bookings = JSON.parse(JSON.stringify(DEFAULT_BOOKINGS));
-  teams = [];
-  selectedForSwap = null;
-  editingMemberId = null;
-  save('futsal_match_v3', match);
-  save('futsal_members_v3', members);
-  save('futsal_bookings_v3', bookings);
-  renderAll();
-  ensureTeams();
-  toast('샘플 데이터로 초기화했어요');
-});
+
 
 function renderDiffAlert() {
   const box = document.getElementById('diffAlertBox');
