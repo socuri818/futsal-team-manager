@@ -1144,7 +1144,7 @@ function parseMatchTimes(dateStr) {
 
 function autoAdvanceMatchIfPast() {
   const now = Date.now();
-  const cur = parseMatchTimes(match.date);
+  const cur = match && match.date ? parseMatchTimes(match.date) : { endMs: 0 };
   if (cur.endMs > now) return false;
   const upcoming = bookings
     .filter(b => b.status !== 'canceled' && parseMatchTimes(b.date).endMs > now)
@@ -1561,6 +1561,11 @@ function renderBookings() {
       const idx = STATUS_CYCLE.indexOf(b.status);
       b.status = STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length];
       save('futsal_bookings_v3', bookings);
+      if (b.status === 'canceled' && (b.id === match.bookingId || (b.date === match.date && b.place === match.place))) {
+        match = { date: '', place: '' };
+        save('futsal_match_v3', match);
+        renderMatch();
+      }
       renderBookings();
       toast('상태를 "' + STATUS_LABEL[b.status] + '"(으)로 바꿨어요');
     });
@@ -1572,8 +1577,14 @@ function renderBookings() {
       toast(b.place + ' 경기로 연결했어요');
     });
     card.querySelector('.del-btn').addEventListener('click', () => {
+      const wasActive = (b.id === match.bookingId || (b.date === match.date && b.place === match.place));
       bookings = bookings.filter(x => x.id !== b.id);
       save('futsal_bookings_v3', bookings);
+      if (wasActive || bookings.length === 0) {
+        match = { date: '', place: '' };
+        save('futsal_match_v3', match);
+      }
+      renderMatch();
       renderBookings();
       toast('예약 내역을 삭제했어요');
     });
@@ -1609,6 +1620,7 @@ document.getElementById('btnAddBooking').addEventListener('click', () => {
   document.getElementById('inBkPlace').value = '';
   document.getElementById('inBkNote').value = '';
   document.getElementById('addBookingForm').classList.remove('open');
+  renderMatch();
   renderBookings();
   toast('구장 예약을 추가했어요');
 });
