@@ -508,6 +508,7 @@
     padding: 8px 4px; font-size: 12px; text-align: center;
   }
 </style>
+<script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" crossorigin="anonymous"></script>
 </head>
 <body>
 <div class="wrap">
@@ -598,6 +599,7 @@
           <div class="sub">이름을 누르면 티어·포지션을 바로 수정할 수 있어요</div>
         </div>
         <div class="btn-row">
+          <button class="pill-btn" id="btnTogglePollPaste" type="button">📋 투표 반영</button>
           <a class="prompt-btn" href="prompt:카톡 투표 캡처 이미지 보낼게요. 정회원 명단이랑 비교해서 출석체크 반영하고 차이 알려주세요.">📷 카톡 캡처 반영</a>
           <button class="pill-btn" id="btnCopyAttend">명단 공유</button>
           <button class="pill-btn" id="btnToggleAddMember">+ 팀원·용병</button>
@@ -610,6 +612,15 @@
         <button class="f-chip" data-pos="ALA">아라(윙)</button>
         <button class="f-chip" data-pos="FIXO">픽소(수비)</button>
         <button class="f-chip" data-pos="GK">골레이로(GK)</button>
+      </div>
+
+      <div class="inline-form" id="pastePollForm" style="flex-direction:column">
+        <div style="font-size:12px;font-weight:700;color:var(--ink)">📋 카톡 투표 결과 텍스트를 붙여넣으면 참석·보류·불참(미투표 포함)이 자동 반영돼요</div>
+        <textarea class="inp" id="inPollText" rows="5" style="width:100%;resize:vertical;font-size:12px" placeholder="예:&#10;참석&#10;경복, 김민규, 서정일&#10;보류&#10;김정만&#10;불참&#10;강혁구"></textarea>
+        <div class="btn-row" style="justify-content:flex-end">
+          <button class="btn-secondary" id="btnClosePollPaste" type="button">닫기</button>
+          <button class="btn-primary" id="btnApplyPollPaste" type="button">투표 반영</button>
+        </div>
       </div>
 
       <div class="inline-form" id="addMemberForm">
@@ -844,10 +855,35 @@ function fmtWon(n) {
   return Number(n).toLocaleString('ko-KR');
 }
 
+const KAKAO_JS_KEY = '645827eacb7e67015fe696e3a91e109d';
+const SITE_URL = 'https://socuri818.github.io/futsal-team-manager/';
+try {
+  if (window.Kakao && !window.Kakao.isInitialized()) {
+    window.Kakao.init(KAKAO_JS_KEY);
+  }
+} catch (e) {}
+
 function showShareText(text, boxId) {
   const box = document.getElementById(boxId);
   box.textContent = text;
   box.classList.add('open');
+
+  if (window.Kakao && window.Kakao.isInitialized() && window.Kakao.Share) {
+    try {
+      const teamTitle = (teamProfile && teamProfile.name) ? teamProfile.name : '풋살팀 매니저';
+      window.Kakao.Share.sendDefault({
+        objectType: 'text',
+        text: '[' + teamTitle + ']\n' + text.slice(0, 190),
+        link: { mobileWebUrl: SITE_URL, webUrl: SITE_URL }
+      });
+      toast('카카오톡 공유 창을 열었어요');
+      return;
+    } catch (e) {}
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => toast('클립보드에 복사했어요!')).catch(() => toast('아래 박스를 길게 눌러 복사하세요'));
+    return;
+  }
   toast('아래 박스를 길게 눌러 복사하세요');
 }
 
@@ -1646,6 +1682,56 @@ document.getElementById('btnSaveTeamProfile').addEventListener('click', () => {
   save('futsal_team_profile_v3', teamProfile);
   renderTeamProfile();
   toast(name + ' 엠블럼을 생성했어요!');
+});
+
+
+document.getElementById('btnTogglePollPaste').addEventListener('click', () => {
+  document.getElementById('pastePollForm').classList.toggle('open');
+});
+document.getElementById('btnClosePollPaste').addEventListener('click', () => {
+  document.getElementById('pastePollForm').classList.remove('open');
+});
+document.getElementById('btnApplyPollPaste').addEventListener('click', () => {
+  const raw = document.getElementById('inPollText').value.trim();
+  if (!raw) { toast('투표 텍스트를 붙여넣어 주세요'); return; }
+  const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  let mode = 'in';
+  const inNames = new Set(), maybeNames = new Set(), outNames = new Set();
+  for (const line of lines) {
+    if (/^(참석|참여|O|o)/.test(line) && line.length <= 12) { mode = 'in'; continue; }
+    if (/^(보류|미정|\?)/.test(line) && line.length <= 12) { mode = 'maybe'; continue; }
+    if (/^(불참|미참)/.test(line) && line.length <= 12) { mode = 'out'; continue; }
+    if (/^\d{1,2}\/\d{1,2}/.test(line) || /투표|마감|인원/.test(line)) continue;
+    const parts = line.split(/[,\s/·]+/).map(x => x.replace(/[()\[\]0-9]/g, '').trim()).filter(Boolean);
+    for (const name of parts) {
+      if (mode === 'in') inNames.add(name);
+      else if (mode === 'maybe') maybeNames.add(name);
+      else outNames.add(name);
+    }
+  }
+  const known = new Set(members.map(m => m.name));
+  const extra = [];
+  for (const n of [...inNames, ...maybeNames, ...outNames]) {
+    if (!known.has(n)) extra.push(n);
+  }
+  members.forEach(m => {
+    if (inNames.has(m.name)) m.status = 'in';
+    else if (maybeNames.has(m.name)) m.status = 'maybe';
+    else m.status = 'out'; // 미투표자도 불참 기본
+  });
+  save('futsal_members_v3', members);
+  if (extra.length > 0) {
+    diffAlert = '투표에 있으나 정회원 명단에 없는 인원: ' + extra.join(', ') + '\n필요하면 "+ 팀원·용병"으로 직접 추가해 주세요.';
+    save('futsal_diff_alert_v3', diffAlert);
+  } else {
+    diffAlert = null;
+    save('futsal_diff_alert_v3', null);
+  }
+  document.getElementById('pastePollForm').classList.remove('open');
+  document.getElementById('inPollText').value = '';
+  renderDiffAlert();
+  renderAttendance();
+  toast('투표 반영 완료 (참석 ' + inNames.size + ' · 보류 ' + maybeNames.size + ')');
 });
 
 function renderAll() {
