@@ -523,6 +523,7 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -796,9 +797,23 @@ if ('serviceWorker' in navigator) {
       <div class="card-head">
         <div>
           <h2 class="card-title">월별 참석 횟수 · 참석률</h2>
-          <div class="sub">가로로 밀면 1월~12월 전체가 보여요</div>
+          <div class="sub">이름을 누르면 인별 수정 · 가로로 밀면 1~12월 전체</div>
         </div>
-        <button class="pill-btn" id="btnCopyLedger">출석부 공유</button>
+        <div class="btn-row">
+          <button class="pill-btn" id="btnExportExcel" type="button">📥 엑셀 내보내기</button>
+          <button class="pill-btn" id="btnImportExcel" type="button">📤 엑셀 가져오기</button>
+          <input type="file" id="inExcelFile" accept=".xlsx,.xls,.csv" style="display:none" />
+          <button class="pill-btn" id="btnCopyLedger" type="button">출석부 공유</button>
+        </div>
+      </div>
+      <div class="inline-form" id="ledgerMemberEditor" style="flex-direction:column;margin-top:0">
+        <div style="display:flex;justify-content:space-between;align-items:center;width:100%">
+          <strong id="lgEditName" style="font-size:14px">✏️ 인별 출석 수정</strong>
+          <button class="del-btn" id="btnCloseLgEdit" type="button" style="padding:2px 6px">닫기</button>
+        </div>
+        <div id="lgEditMatches" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:4px">월별 참석 횟수 직접 조정 (1~12월)</div>
+        <div id="lgEditMonths" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%"></div>
       </div>
       <div class="tbl-wrap">
         <table class="att-tbl" id="ledgerMonthlyTable"></table>
@@ -867,6 +882,8 @@ let members = load('futsal_members_v3', DEFAULT_MEMBERS);
 let bookings = load('futsal_bookings_v3', DEFAULT_BOOKINGS);
 let diffAlert = load('futsal_diff_alert_v3', null);
 let historyLog = load('futsal_history_v3', []);
+let ledgerAdj = load('futsal_ledger_adj_v3', {});
+let editingLedgerName = null;
 let teamCount = 2;
 let matchFormat = 6; // 5, 6, 7
 let posFilter = 'ALL';
@@ -1487,35 +1504,123 @@ document.getElementById('lgYearSel').addEventListener('change', e => {
   renderLedger();
 });
 
-function renderLedger() {
-  renderLedgerSelectors();
-  const yearGames = getYearHistory();
-  const totalGames = yearGames.length;
-  document.getElementById('lgTotalGames').textContent = totalGames;
-  const avg = totalGames ? (yearGames.reduce((s, g) => s + g.attendees.length, 0) / totalGames).toFixed(1) : '0';
-  document.getElementById('lgAvgAttend').textContent = avg;
+function getLedgerStats(yearStr) {
+  const yearGames = historyLog.filter(g => parseYM(g.date).y === String(yearStr));
+  const adjYear = (ledgerAdj && ledgerAdj[yearStr]) || {};
+  const adjGames = adjYear._games || Array(13).fill(0);
 
-  const inNow = members.filter(m => m.status === 'in').length;
-  document.getElementById('lgCurrentSub').textContent = `${match.date} · ${match.place} (참석 ${inNow}명)`;
+  const baseMonthGames = Array(13).fill(0);
+  const baseMemMonth = {};
+  members.forEach(m => { baseMemMonth[m.name] = Array(13).fill(0); });
 
-  // Monthly game counts & per-member counts
-  const monthGames = Array(13).fill(0); // 1..12
+  yearGames.forEach(g => {
+    const mNum = parseYM(g.date).m;
+    baseMonthGames[mNum]++;
+    g.attendees.forEach(name => {
+      if (!baseMemMonth[name]) baseMemMonth[name] = Array(13).fill(0);
+      baseMemMonth[name][mNum]++;
+    });
+  });
+
+  const monthGames = Array(13).fill(0);
+  for (let m = 1; m <= 12; m++) {
+    monthGames[m] = Math.max(baseMonthGames[m], Number(adjGames[m] || 0));
+  }
+
   const memMonth = {};
   const memTotal = {};
   members.forEach(m => {
     memMonth[m.name] = Array(13).fill(0);
     memTotal[m.name] = 0;
+    const adjMem = adjYear[m.name] || Array(13).fill(0);
+    for (let mo = 1; mo <= 12; mo++) {
+      const val = Math.max(0, (baseMemMonth[m.name][mo] || 0) + Number(adjMem[mo] || 0));
+      memMonth[m.name][mo] = val;
+      memTotal[m.name] += val;
+      if (val > monthGames[mo]) monthGames[mo] = val;
+    }
   });
 
-  yearGames.forEach(g => {
-    const mNum = parseYM(g.date).m;
-    monthGames[mNum]++;
-    g.attendees.forEach(name => {
-      if (!memMonth[name]) { memMonth[name] = Array(13).fill(0); memTotal[name] = 0; }
-      memMonth[name][mNum]++;
-      memTotal[name]++;
+  const totalGames = monthGames.slice(1).reduce((a, b) => a + b, 0);
+  return { yearGames, totalGames, monthGames, baseMonthGames, baseMemMonth, memMonth, memTotal };
+}
+
+function renderLedgerEditor(stats) {
+  const edBox = document.getElementById('ledgerMemberEditor');
+  if (!editingLedgerName) { edBox.classList.remove('open'); return; }
+  edBox.classList.add('open');
+  document.getElementById('lgEditName').textContent = '✏️ ' + editingLedgerName + ' 출석 수정 (' + lgYear + '년)';
+
+  const mWrap = document.getElementById('lgEditMatches');
+  mWrap.innerHTML = '';
+  if (stats.yearGames.length) {
+    stats.yearGames.forEach(g => {
+      const attended = g.attendees.includes(editingLedgerName);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'f-chip' + (attended ? ' active' : '');
+      btn.textContent = (attended ? '✓ ' : '') + g.date.slice(5, 10) + ' ' + g.place;
+      btn.addEventListener('click', () => {
+        if (attended) g.attendees = g.attendees.filter(x => x !== editingLedgerName);
+        else g.attendees.push(editingLedgerName);
+        save('futsal_history_v3', historyLog);
+        renderLedger();
+      });
+      mWrap.appendChild(btn);
     });
-  });
+  }
+
+  const moWrap = document.getElementById('lgEditMonths');
+  moWrap.innerHTML = '';
+  for (let mo = 1; mo <= 12; mo++) {
+    const curVal = (stats.memMonth[editingLedgerName] && stats.memMonth[editingLedgerName][mo]) || 0;
+    const cell = document.createElement('div');
+    cell.style.cssText = 'display:flex;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 7px;font-size:12px';
+    cell.innerHTML = `
+      <span style="font-weight:700">${mo}월</span>
+      <div style="display:flex;align-items:center;gap:4px">
+        <button type="button" class="pill-btn" data-d="-1" style="padding:2px 7px">-</button>
+        <span class="mono" style="min-width:16px;text-align:center;font-weight:800">${curVal}</span>
+        <button type="button" class="pill-btn" data-d="1" style="padding:2px 7px">+</button>
+      </div>
+    `;
+    cell.querySelectorAll('button').forEach(b => {
+      b.addEventListener('click', () => {
+        const d = parseInt(b.dataset.d, 10);
+        const nextVal = Math.max(0, curVal + d);
+        if (!ledgerAdj[lgYear]) ledgerAdj[lgYear] = {};
+        if (!ledgerAdj[lgYear][editingLedgerName]) ledgerAdj[lgYear][editingLedgerName] = Array(13).fill(0);
+        const baseVal = (stats.baseMemMonth[editingLedgerName] && stats.baseMemMonth[editingLedgerName][mo]) || 0;
+        ledgerAdj[lgYear][editingLedgerName][mo] = nextVal - baseVal;
+        if (nextVal > (stats.monthGames[mo] || 0)) {
+          if (!ledgerAdj[lgYear]._games) ledgerAdj[lgYear]._games = Array(13).fill(0);
+          ledgerAdj[lgYear]._games[mo] = nextVal;
+        }
+        save('futsal_ledger_adj_v3', ledgerAdj);
+        renderLedger();
+      });
+    });
+    moWrap.appendChild(cell);
+  }
+}
+
+document.getElementById('btnCloseLgEdit').addEventListener('click', () => {
+  editingLedgerName = null;
+  document.getElementById('ledgerMemberEditor').classList.remove('open');
+});
+
+function renderLedger() {
+  renderLedgerSelectors();
+  const stats = getLedgerStats(lgYear);
+  const { yearGames, totalGames, monthGames, memMonth, memTotal } = stats;
+  document.getElementById('lgTotalGames').textContent = totalGames;
+  const avg = yearGames.length
+    ? (yearGames.reduce((s, g) => s + g.attendees.length, 0) / yearGames.length).toFixed(1)
+    : (totalGames ? (Object.values(memTotal).reduce((a, b) => a + b, 0) / totalGames).toFixed(1) : '0');
+  document.getElementById('lgAvgAttend').textContent = avg;
+
+  const inNow = members.filter(m => m.status === 'in').length;
+  document.getElementById('lgCurrentSub').textContent = `${match.date || '일정 없음'} · ${match.place || ''} (참석 ${inNow}명)`;
 
   const sorted = members.filter(m => !m.guest).slice().sort((a, b) => {
     const diff = (memTotal[b.name] || 0) - (memTotal[a.name] || 0);
@@ -1526,7 +1631,6 @@ function renderLedger() {
   document.getElementById('lgTopMember').textContent = (totalGames > 0 && top && memTotal[top.name] > 0)
     ? `${top.name} (${memTotal[top.name]})` : '-';
 
-  // Build monthly matrix table (1..12월)
   const tbl = document.getElementById('ledgerMonthlyTable');
   let html = '<thead><tr><th class="sticky-col">이름</th><th>연간 합계</th>';
   for (let m = 1; m <= 12; m++) {
@@ -1537,16 +1641,18 @@ function renderLedger() {
   sorted.forEach(mem => {
     const tot = memTotal[mem.name] || 0;
     const totPct = totalGames ? Math.round((tot / totalGames) * 100) : 0;
-    html += `<tr><td class="sticky-col">${mem.name}</td><td class="mono ${tot>0?'cell-hi':'cell-zero'}">${tot}/${totalGames} (${totPct}%)</td>`;
+    const isSel = editingLedgerName === mem.name;
+    html += `<tr><td class="sticky-col" data-edit-name="${escHtml(mem.name)}" style="cursor:pointer;${isSel ? 'color:var(--turf);text-decoration:underline;' : ''}">${escHtml(mem.name)} ✏️</td><td class="mono ${tot>0?'cell-hi':'cell-zero'}">${tot}/${totalGames} (${totPct}%)</td>`;
     for (let m = 1; m <= 12; m++) {
       const mg = monthGames[m];
-      if (!mg) {
+      const c = (memMonth[mem.name] && memMonth[mem.name][m]) || 0;
+      if (!mg && !c) {
         html += '<td class="mono cell-zero">-</td>';
       } else {
-        const c = (memMonth[mem.name] && memMonth[mem.name][m]) || 0;
-        const pct = Math.round((c / mg) * 100);
+        const denom = Math.max(mg, c, 1);
+        const pct = Math.round((c / denom) * 100);
         const cls = pct >= 70 ? 'cell-hi' : (c > 0 ? 'cell-mid' : 'cell-zero');
-        html += `<td class="mono ${cls}">${c}/${mg}<br>${pct}%</td>`;
+        html += `<td class="mono ${cls}">${c}/${denom}<br>${pct}%</td>`;
       }
     }
     html += '</tr>';
@@ -1554,9 +1660,19 @@ function renderLedger() {
   html += '</tbody>';
   tbl.innerHTML = html;
 
+  tbl.querySelectorAll('td[data-edit-name]').forEach(td => {
+    td.addEventListener('click', () => {
+      const nm = td.dataset.editName;
+      editingLedgerName = (editingLedgerName === nm) ? null : nm;
+      renderLedger();
+    });
+  });
+
+  renderLedgerEditor(stats);
+
   const histEl = document.getElementById('ledgerHistoryList');
   histEl.innerHTML = '';
-  if (!totalGames) {
+  if (!yearGames.length) {
     histEl.innerHTML = `<div class="sub" style="padding:8px 0">${lgYear}년에 기록된 경기가 없어요. 위에서 "✓ 출석 기록"을 눌러 첫 경기를 저장해 보세요!</div>`;
     return;
   }
@@ -1596,6 +1712,103 @@ document.getElementById('btnRecordMatch').addEventListener('click', () => {
   }
   save('futsal_history_v3', historyLog);
   renderLedger();
+});
+
+document.getElementById('btnExportExcel').addEventListener('click', () => {
+  if (!window.XLSX) { toast('엑셀 라이브러리를 불러오는 중이에요'); return; }
+  const stats = getLedgerStats(lgYear);
+  const { yearGames, totalGames, monthGames, memMonth, memTotal } = stats;
+  const rows = [];
+  const gamesRow = { '이름': '월별 경기수', '연간 합계': totalGames, '참석률(%)': '' };
+  for (let m = 1; m <= 12; m++) gamesRow[m + '월'] = monthGames[m] || 0;
+  rows.push(gamesRow);
+
+  members.filter(m => !m.guest).forEach(mem => {
+    const tot = memTotal[mem.name] || 0;
+    const pct = totalGames ? Math.round((tot / totalGames) * 100) : 0;
+    const r = { '이름': mem.name };
+    for (let m = 1; m <= 12; m++) r[m + '월'] = (memMonth[mem.name] && memMonth[mem.name][m]) || 0;
+    r['연간 합계'] = tot;
+    r['참석률(%)'] = pct;
+    rows.push(r);
+  });
+
+  const wb = window.XLSX.utils.book_new();
+  const ws1 = window.XLSX.utils.json_to_sheet(rows);
+  window.XLSX.utils.book_append_sheet(wb, ws1, '월별 출석부');
+
+  if (yearGames.length) {
+    const gRows = yearGames.map(g => ({
+      '날짜': g.date, '구장': g.place, '참석자수': g.attendees.length, '참석자': g.attendees.join(', ')
+    }));
+    const ws2 = window.XLSX.utils.json_to_sheet(gRows);
+    window.XLSX.utils.book_append_sheet(wb, ws2, '경기별 이력');
+  }
+  window.XLSX.writeFile(wb, `출석부_${lgYear}년.xlsx`);
+  toast(`출석부_${lgYear}년.xlsx 파일을 내보냈어요`);
+});
+
+document.getElementById('btnImportExcel').addEventListener('click', () => {
+  document.getElementById('inExcelFile').click();
+});
+
+document.getElementById('inExcelFile').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  if (!window.XLSX) { toast('엑셀 라이브러리를 불러오지 못했어요'); return; }
+  try {
+    const buf = await file.arrayBuffer();
+    const wb = window.XLSX.read(buf, { type: 'array' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const json = window.XLSX.utils.sheet_to_json(ws, { defval: '' });
+    if (!json.length) { toast('엑셀 파일이 비어 있어요'); return; }
+
+    const stats = getLedgerStats(lgYear);
+    if (!ledgerAdj[lgYear]) ledgerAdj[lgYear] = {};
+    let importedCount = 0;
+
+    json.forEach(row => {
+      const name = String(row['이름'] || row['성명'] || row['Name'] || '').trim();
+      if (!name) return;
+      if (name === '월별 경기수' || name === '총 경기수') {
+        if (!ledgerAdj[lgYear]._games) ledgerAdj[lgYear]._games = Array(13).fill(0);
+        for (let m = 1; m <= 12; m++) {
+          const v = parseInt(row[m + '월'] !== undefined ? row[m + '월'] : row[String(m)], 10);
+          if (!isNaN(v) && v >= 0) ledgerAdj[lgYear]._games[m] = v;
+        }
+        return;
+      }
+      if (!members.some(x => x.name === name)) {
+        const POS_ORDER = ['PIVO', 'ALA', 'FIXO', 'GK'];
+        members.push({
+          id: Date.now() + importedCount,
+          name,
+          pos: POS_ORDER[importedCount % 4],
+          tier: 3,
+          guest: false,
+          status: 'out'
+        });
+      }
+      if (!ledgerAdj[lgYear][name]) ledgerAdj[lgYear][name] = Array(13).fill(0);
+      for (let m = 1; m <= 12; m++) {
+        const rawV = row[m + '월'] !== undefined ? row[m + '월'] : row[String(m)];
+        if (rawV !== '' && rawV !== undefined) {
+          const target = Math.max(0, parseInt(rawV, 10) || 0);
+          const base = (stats.baseMemMonth[name] && stats.baseMemMonth[name][m]) || 0;
+          ledgerAdj[lgYear][name][m] = target - base;
+        }
+      }
+      importedCount++;
+    });
+
+    save('futsal_members_v3', members);
+    save('futsal_ledger_adj_v3', ledgerAdj);
+    renderAll();
+    toast(`엑셀에서 ${importedCount}명의 출석부를 불러왔어요!`);
+  } catch (err) {
+    toast('엑셀 파일을 읽지 못했어요: ' + (err.message || err));
+  }
 });
 
 document.getElementById('btnCopyLedger').addEventListener('click', () => {
