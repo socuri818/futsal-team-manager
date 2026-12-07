@@ -554,7 +554,7 @@ if ('serviceWorker' in navigator) {
     <div id="rosterOcrStatus" style="display:none;font-size:12px;font-weight:800;color:var(--turf);margin-top:8px"></div>
     <div class="inline-form" id="rosterOcrBox" style="flex-direction:column">
       <div style="font-size:11.5px;color:var(--muted)">인식된 이름을 확인/수정한 뒤 적용하세요 (쉼표 구분)</div>
-      <input class="inp" id="rosterOcrNames" style="width:100%" placeholder="이름1, 이름2, 이름3 ..." />
+      <textarea class="inp" id="rosterOcrNames" rows="5" style="width:100%;resize:vertical;line-height:1.5;font-size:13px" placeholder="이름1, 이름2, 이름3 ..."></textarea>
       <div class="btn-row" style="justify-content:flex-end;margin-top:4px">
         <button class="btn-secondary" id="btnCloseRosterOcr" type="button">닫기</button>
         <button class="btn-primary" id="btnApplyRoster" type="button">팀원 명단 적용</button>
@@ -1714,6 +1714,8 @@ document.getElementById('btnSaveTeamProfile').addEventListener('click', () => {
 
 // 카카오톡 단톡방 멤버 목록 캡처 → 팀원 명단 OCR
 const ROSTER_UI_WORDS = /^(대화상대|대화|상대|나|초대하기|초대|방장|부방장|오픈채팅|프로필|검색|멤버|참여자|명|인원)$/;
+// 아이폰 상태바 글자(통신사 표시·와이파이·배터리 등)는 이름이 아니다.
+const ROSTER_STATUS_WORDS = /^(LTE|VOLTE|WIFI|WLAN|GPRS|ROAMING|NETWORK|5G|4G|5GE)$/i;
 
 // 낱말 상자에서 카톡 UI 글자를 걷어내고 2~4자 한글 이름과 3~12자 영문 이름만 남긴다.
 const ROSTER_POS_WORDS = /^(피보|아라|픽소|골레이로|골레이토)$/;
@@ -1734,7 +1736,7 @@ function extractRosterNames(tokens) {
     const pick = runs.filter(isRosterName).sort((a, b) => b.length - a.length)[0];
     if (pick) { out.push(pick); continue; }
     // 3) 영문 닉네임은 토큰이 영문뿐일 때만
-    if (/^[A-Za-z]{3,12}$/.test(raw)) out.push(raw);
+    if (/^[A-Za-z]{3,12}$/.test(raw) && !ROSTER_STATUS_WORDS.test(raw)) out.push(raw);
   }
   return out;
 }
@@ -1749,6 +1751,23 @@ document.getElementById('btnUploadRoster').addEventListener('click', () => {
 document.getElementById('btnCloseRosterOcr').addEventListener('click', () => {
   document.getElementById('rosterOcrBox').classList.remove('open');
 });
+
+function drawRosterCropCanvas(img, scale, gray) {
+  const isPhoneShot = (img.height / img.width) > 1.3;
+  const sx = isPhoneShot ? Math.round(img.width * 0.20) : 0;
+  const sy = isPhoneShot ? Math.round(img.height * 0.12) : 0;
+  const sw = isPhoneShot ? Math.round(img.width * 0.68) : img.width;
+  const sh = isPhoneShot ? Math.round(img.height * 0.83) : img.height;
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(sw * scale));
+  c.height = Math.max(1, Math.round(sh * scale));
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, c.width, c.height);
+  if (gray) ctx.filter = 'grayscale(100%) contrast(155%) brightness(106%)';
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return c;
+}
 
 document.getElementById('inRosterImages').addEventListener('change', async (e) => {
   const files = Array.from(e.target.files || []);
@@ -1771,7 +1790,7 @@ document.getElementById('inRosterImages').addEventListener('change', async (e) =
       ];
       for (const pass of passes) {
         statusEl.textContent = '📷 ' + (i + 1) + '/' + files.length + '장 이름 인식 중... (' + pass.label + ')';
-        const canvas = drawOcrCanvas(img, pass.scale, pass.gray);
+        const canvas = drawRosterCropCanvas(img, pass.scale, pass.gray);
         const res = await window.Tesseract.recognize(canvas, 'kor+eng', {
           tessedit_pageseg_mode: '3',
           logger: m => {
