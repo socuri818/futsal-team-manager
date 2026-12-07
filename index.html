@@ -1912,25 +1912,153 @@ document.getElementById('btnCloseOcr').addEventListener('click', () => {
   document.getElementById('ocrPreviewBox').classList.remove('open');
 });
 
+const SECTION_HEADER_ONLY = /^(참석|참여|보류|미정|불참|미참)$/;
+const SECTION_STOP_WORDS = /^(참석|참여|보류|미정|불참|미참|투표|마감|인원|구장|풋살|축구|공원|일요일|토요일|월요일|화요일|수요일|목요일|금요일|오늘|내일)$/;
+
+function editDistance(a, b) {
+  const dp = [[0]];
+  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    dp[i] = [i];
+    for (let j = 1; j <= b.length; j++) {
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+  }
+  return dp[a.length][b.length];
+}
+
+// 카톡 캡처 한 장에서 나온 낱말 -> 정회원 이름으로 맞춰 준다.
+// 순서: 정확히 일치 -> 이름이 통째로 들어 있음(앞뒤 잡음) -> 3자 이상 한 글자 오인 -> 새 이름
 function matchKnownMember(token) {
-  const clean = token.replace(/[^가-힣a-zA-Z]/g, '');
-  if (clean.length < 2 || clean.length > 8) return null;
-  if (/^(참석|참여|보류|미정|불참|미참|투표|마감|인원|구장|풋살|축구|공원|일요일|토요일|월요일|화요일|수요일|목요일|금요일)$/.test(clean)) return null;
+  const clean = (token || '').replace(/[^가-힣a-zA-Z]/g, '');
+  if (clean.length < 2 || clean.length > 10) return null;
+  if (SECTION_STOP_WORDS.test(clean)) return null;
   for (const m of members) {
     if (m.name.toLowerCase() === clean.toLowerCase()) return m.name;
   }
-  if (clean.length === 3) {
-    for (const m of members) {
-      if (m.name.length === 3) {
-        let same = 0;
-        for (let i = 0; i < 3; i++) if (m.name[i] === clean[i]) same++;
-        if (same >= 2) return m.name;
-      }
+  const roster = members.map(m => m.name).filter(n => /^[가-힣]{2,4}$/.test(n));
+  const contained = roster.filter(n => clean.includes(n)).sort((a, b) => b.length - a.length);
+  if (contained.length) return contained[0];
+  if (clean.length >= 3) {
+    let best = null, bestD = 2;
+    for (const n of roster) {
+      if (n.length < 3) continue;
+      const d = editDistance(clean, n);
+      if (d < bestD) { bestD = d; best = n; }
     }
+    if (best) return best;
   }
-  // Keep clean 2~4 char Korean names even if not in members yet
   if (/^[가-힣]{2,4}$/.test(clean)) return clean;
   return null;
+}
+
+function loadImageEl(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('이미지를 열지 못했어요'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+// OCR은 사진 속 글자를 아바타 그림 옆에서 떼어 읽기 때문에, 키우고(2.5배)
+// 회색조로 한 번 더 읽어야 이름이 통째로 잡힌다.
+function drawOcrCanvas(img, scale, gray) {
+  const s = Math.min(scale, 3400 / Math.max(1, img.naturalWidth));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(img.naturalWidth * s);
+  canvas.height = Math.round(img.naturalHeight * s);
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  if (gray) {
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const px = data.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const g = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+      const v = g > 190 ? 255 : (g < 100 ? 0 : g);
+      px[i] = px[i + 1] = px[i + 2] = v;
+    }
+    ctx.putImageData(data, 0, 0);
+  }
+  return canvas;
+}
+
+// 낱말 상자들을 같은 줄끼리 묶고, 붙어 있는 한글 조각("채","석","훈")을 한 이름으로 잇는다.
+function buildOcrTokens(words) {
+  const items = (words || [])
+    .filter(w => w && w.text && w.text.trim() && w.bbox)
+    .map(w => ({ text: w.text.trim(), x0: w.bbox.x0, x1: w.bbox.x1, y0: w.bbox.y0, y1: w.bbox.y1, conf: w.confidence || 0 }))
+    .filter(w => w.x1 > w.x0 && w.y1 >= w.y0);
+  items.sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0);
+  const rows = [];
+  for (const it of items) {
+    const row = rows.find(r => {
+      const overlap = Math.min(r.y1, it.y1) - Math.max(r.y0, it.y0);
+      return overlap >= 0.5 * Math.min(r.y1 - r.y0, it.y1 - it.y0);
+    });
+    if (row) {
+      row.items.push(it);
+      row.y0 = Math.min(row.y0, it.y0);
+      row.y1 = Math.max(row.y1, it.y1);
+    } else {
+      rows.push({ y0: it.y0, y1: it.y1, items: [it] });
+    }
+  }
+  const tokens = [];
+  for (const row of rows) {
+    const arr = row.items.sort((a, b) => a.x0 - b.x0);
+    const h = Math.max(1, row.y1 - row.y0);
+    let cur = null;
+    for (const it of arr) {
+      if (cur && it.x0 - cur.x1 <= Math.max(6, h * 0.45)) {
+        cur.text += it.text;
+        cur.x1 = Math.max(cur.x1, it.x1);
+        cur.y0 = Math.min(cur.y0, it.y0);
+        cur.y1 = Math.max(cur.y1, it.y1);
+        cur.conf = Math.max(cur.conf, it.conf);
+        continue;
+      }
+      if (cur) tokens.push(cur);
+      cur = Object.assign({}, it);
+    }
+    if (cur) tokens.push(cur);
+  }
+  return tokens;
+}
+
+// 세로로 쌓인 카톡 투표(참석 명단 -> 보류 -> 불참)를 구역 머리말 기준으로 나눈다.
+// 머리말이 위에 없는 이름은 참석.
+function readPollTokens(tokens) {
+  const sections = [];
+  for (const t of tokens) {
+    const clean = t.text.replace(/[^가-힣]/g, '');
+    if (!SECTION_HEADER_ONLY.test(clean)) continue;
+    sections.push({
+      y: (t.y0 + t.y1) / 2,
+      x: (t.x0 + t.x1) / 2,
+      kind: /^(보류|미정)$/.test(clean) ? 'maybe' : (/^(불참|미참)$/.test(clean) ? 'out' : 'in')
+    });
+  }
+  sections.sort((a, b) => a.y - b.y);
+  const sectionFor = (cy, cx) => {
+    const above = sections.filter(s => s.y <= cy);
+    if (!above.length) return 'in';
+    const last = above[above.length - 1];
+    const row = above.filter(s => last.y - s.y <= 8);
+    if (row.length === 1) return last.kind;
+    return row.reduce((a, b) => Math.abs(b.x - cx) < Math.abs(a.x - cx) ? b : a).kind;
+  };
+  const hits = [];
+  for (const t of tokens) {
+    const clean = t.text.replace(/[^가-힣a-zA-Z]/g, '');
+    if (SECTION_HEADER_ONLY.test(clean)) continue;
+    if (/\d{1,2}\/\d{1,2}|공원|풋살|구장/.test(t.text)) continue;
+    if (/시$/.test(clean)) continue;
+    const matched = matchKnownMember(t.text);
+    if (!matched) continue;
+    hits.push({ name: matched, kind: sectionFor((t.y0 + t.y1) / 2, (t.x0 + t.x1) / 2), conf: t.conf, y: t.y0, x: t.x0 });
+  }
+  return hits;
 }
 
 document.getElementById('inPollImage').addEventListener('change', async (e) => {
@@ -1945,57 +2073,41 @@ document.getElementById('inPollImage').addEventListener('change', async (e) => {
   statusEl.textContent = '📷 캡처 이미지 글자를 읽고 있어요... (처음엔 몇 초 걸릴 수 있어요)';
   try {
     if (!window.Tesseract) throw new Error('OCR 엔진을 불러오지 못했어요');
-    const res = await window.Tesseract.recognize(file, 'kor+eng', {
-      logger: m => {
-        if (m.status === 'recognizing text') {
-          statusEl.textContent = '📷 글자 인식 중... ' + Math.round((m.progress || 0) * 100) + '%';
+    const img = await loadImageEl(file);
+    const passes = [
+      { label: '1/2', scale: 2.5, gray: true },
+      { label: '2/2', scale: 2.5, gray: false }
+    ];
+    const found = new Map();
+    let passError = null;
+    for (const pass of passes) {
+      try {
+        statusEl.textContent = '📷 글자 인식 중... (' + pass.label + ')';
+        const canvas = drawOcrCanvas(img, pass.scale, pass.gray);
+        const res = await window.Tesseract.recognize(canvas, 'kor+eng', {
+          tessedit_pageseg_mode: '3',
+          logger: m => {
+            if (m.status === 'recognizing text') {
+              statusEl.textContent = '📷 글자 인식 중... (' + pass.label + ') ' + Math.round((m.progress || 0) * 100) + '%';
+            }
+          }
+        });
+        for (const hit of readPollTokens(buildOcrTokens(res.data && res.data.words))) {
+          const prev = found.get(hit.name);
+          if (!prev || hit.conf > prev.conf) found.set(hit.name, hit);
         }
+      } catch (err) {
+        passError = err;
       }
-    });
-    const words = (res.data && res.data.words) || [];
-    // Vertical section classification (KakaoTalk polls stack sections top-to-bottom:
-    // a date/time/place header like "12/13 (일) 6-8시 마루공원2", then the 참석 names,
-    // then 보류, then 불참). Each name belongs to the nearest section header above it,
-    // and names with no section header above them are 참석.
-    const sections = [];
-    for (const wd of words) {
-      const t = (wd.text || '').trim();
-      const hm = t.match(/^(참석|참여|보류|미정|불참|미참)/);
-      if (!hm) continue;
-      sections.push({
-        y: (wd.bbox.y0 + wd.bbox.y1) / 2,
-        x: (wd.bbox.x0 + wd.bbox.x1) / 2,
-        kind: /^(보류|미정)/.test(hm[1]) ? 'maybe' : (/^(불참|미참)/.test(hm[1]) ? 'out' : 'in')
-      });
     }
-    sections.sort((a, b) => a.y - b.y);
-    const sectionFor = (cy, cx) => {
-      const above = sections.filter(s => s.y <= cy);
-      if (!above.length) return 'in';
-      const last = above[above.length - 1];
-      const row = above.filter(s => last.y - s.y <= 8);
-      if (row.length === 1) return last.kind;
-      // several headers share one row (columns): take the horizontally nearest one
-      return row.reduce((a, b) => Math.abs(b.x - cx) < Math.abs(a.x - cx) ? b : a).kind;
-    };
-    const inList = [], maybeList = [], outList = [];
-    const seen = new Set();
-    const sortedWords = [...words].sort((a, b) => a.bbox.y0 - b.bbox.y0 || a.bbox.x0 - b.bbox.x0);
-    for (const wd of sortedWords) {
-      const t = (wd.text || '').trim();
-      if (/^(참석|참여|보류|미정|불참|미참)$/.test(t)) continue;
-      if (/\d{1,2}\/\d{1,2}|시$|공원|풋살/.test(t)) continue;
-      const matched = matchKnownMember(t);
-      if (!matched || seen.has(matched)) continue;
-      seen.add(matched);
-      const kind = sectionFor((wd.bbox.y0 + wd.bbox.y1) / 2, (wd.bbox.x0 + wd.bbox.x1) / 2);
-      if (kind === 'maybe') maybeList.push(matched);
-      else if (kind === 'out') outList.push(matched);
-      else inList.push(matched);
-    }
+    if (!found.size && passError) throw passError;
+    const hits = Array.from(found.values()).sort((a, b) => a.y - b.y || a.x - b.x);
+    const inList = hits.filter(h => h.kind === 'in').map(h => h.name);
+    const maybeList = hits.filter(h => h.kind === 'maybe').map(h => h.name);
+    const outList = hits.filter(h => h.kind === 'out').map(h => h.name);
     document.getElementById('ocrInNames').value = inList.join(', ');
     document.getElementById('ocrMaybeNames').value = maybeList.join(', ');
-    statusEl.textContent = '✅ 인식이 끝났어요! 아래 명단 확인 후 적용을 눌러 주세요.';
+    statusEl.textContent = '✅ 인식 완료! 참석 ' + inList.length + '명 · 보류 ' + maybeList.length + '명 · 불참 ' + outList.length + '명 — 확인 후 적용을 눌러 주세요.';
     wrapEl.style.display = 'flex';
   } catch (err) {
     statusEl.textContent = '⚠️ 이미지 인식 중 오류가 났어요: ' + (err.message || err);
