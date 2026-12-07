@@ -1930,25 +1930,36 @@ function editDistance(a, b) {
 // 카톡 캡처 한 장에서 나온 낱말 -> 정회원 이름으로 맞춰 준다.
 // 순서: 정확히 일치 -> 이름이 통째로 들어 있음(앞뒤 잡음) -> 3자 이상 한 글자 오인 -> 새 이름
 function matchKnownMember(token) {
-  const clean = (token || '').replace(/[^가-힣a-zA-Z]/g, '');
-  if (clean.length < 2 || clean.length > 10) return null;
-  if (SECTION_STOP_WORDS.test(clean)) return null;
-  for (const m of members) {
-    if (m.name.toLowerCase() === clean.toLowerCase()) return m.name;
-  }
+  const raw = token || '';
+  const korean = raw.replace(/[^가-힣]/g, '');
+  const latin = raw.replace(/[^a-zA-Z]/g, '');
   const roster = members.map(m => m.name).filter(n => /^[가-힣]{2,4}$/.test(n));
-  const contained = roster.filter(n => clean.includes(n)).sort((a, b) => b.length - a.length);
-  if (contained.length) return contained[0];
-  if (clean.length >= 3) {
-    let best = null, bestD = 2;
-    for (const n of roster) {
-      if (n.length < 3) continue;
-      const d = editDistance(clean, n);
-      if (d < bestD) { bestD = d; best = n; }
+  const forms = [];
+  if (korean) forms.push({ text: korean, hangul: true });
+  if (latin) forms.push({ text: latin, hangul: false });
+  for (const form of forms) {
+    const clean = form.text;
+    if (clean.length < 2 || clean.length > 10) continue;
+    if (form.hangul && SECTION_STOP_WORDS.test(clean)) continue;
+    for (const m of members) {
+      if (m.name.toLowerCase() === clean.toLowerCase()) return m.name;
     }
-    if (best) return best;
+    if (form.hangul) {
+      const contained = roster.filter(n => clean.includes(n)).sort((a, b) => b.length - a.length);
+      if (contained.length) return contained[0];
+      if (clean.length >= 3) {
+        let best = null, bestD = 2;
+        for (const n of roster) {
+          if (n.length < 3) continue;
+          const d = editDistance(clean, n);
+          if (d < bestD) { bestD = d; best = n; }
+        }
+        if (best) return best;
+      }
+    }
   }
-  if (/^[가-힣]{2,4}$/.test(clean)) return clean;
+  // 정회원 명단에 아직 없는 새 이름도 2~4자 한글이면 살려 둔다
+  if (/^[가-힣]{2,4}$/.test(korean)) return korean;
   return null;
 }
 
