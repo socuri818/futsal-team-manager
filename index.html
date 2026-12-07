@@ -1475,14 +1475,18 @@ function drawPosterCourtLines(ctx, w, h) {
   ctx.arc(w / 2, h / 2, 2.5, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
   ctx.fill();
-  // 페널티 아크 (위·아래)
+  // 페널티 아크 (위·아래) — 헤더 글자와 겹치지 않게 위쪽은 더 옅게
   const R = 58;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.065)';
   ctx.beginPath();
   ctx.arc(w / 2, inset, R, 0.22 * Math.PI, 0.78 * Math.PI);
   ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
   ctx.beginPath();
   ctx.arc(w / 2, h - inset, R, 1.22 * Math.PI, 1.78 * Math.PI);
   ctx.stroke();
+  ctx.restore();
   // 골대
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
   posterPath(ctx, w / 2 - 24, inset - 4, 48, 8, 2);
@@ -1645,33 +1649,34 @@ function drawPosterContent(ctx, m) {
 
   // ---------- 헤더 ----------
   const badgeW = 34, badgeH = 38;
-  posterJersey(ctx, PAD, 22, badgeW, badgeH, POSTER_VOLT, String(m.teamName).slice(0, 1));
+  posterJersey(ctx, PAD, 20, badgeW, badgeH, POSTER_VOLT, String(m.teamName).slice(0, 1));
+  const infoX = PAD + badgeW + 12;
 
   const pillLabel = m.kind === 'teams' ? 'MATCHDAY SQUAD' : 'MATCHDAY ROSTER';
   ctx.font = '800 9.5px ' + F;
   const pillW = posterSpacedWidth(ctx, pillLabel, 1.1) + 22;
-  const nameMaxW = Math.max(70, CW - badgeW - 14 - pillW - 10);
-  ctx.font = '800 19px ' + F;
+  const nameMaxW = Math.max(64, CW - badgeW - 14 - pillW - 10);
+  ctx.font = '800 18.5px ' + F;
   ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(posterFit(ctx, m.teamName, nameMaxW), PAD + badgeW + 12, 44);
+  ctx.fillText(posterFit(ctx, m.teamName, nameMaxW), infoX, 40);
 
-  posterPill(ctx, pillLabel, PAD + CW, 33, POSTER_VOLT, '#0A2413', '800 9.5px ' + F, 1.1, 11, 21);
+  posterPill(ctx, pillLabel, PAD + CW, 30, POSTER_VOLT, '#0A2413', '800 9.5px ' + F, 1.1, 11, 21);
 
-  // 날짜 · 구장
+  // 날짜 · 구장 (팀명 바로 아래)
   ctx.font = '600 11.5px ' + F;
   ctx.fillStyle = 'rgba(226, 240, 231, 0.72)';
-  const dateText = posterFit(ctx, m.dateLine, CW - 20);
+  const dateText = posterFit(ctx, m.dateLine, CW - (infoX - PAD) - 8);
   ctx.save();
   ctx.strokeStyle = 'rgba(182, 245, 0, 0.8)';
   ctx.lineWidth = 1.2;
-  posterPath(ctx, PAD + 0.5, 55.5, 9, 9, 2);
+  posterPath(ctx, infoX + 0.5, 53.5, 9, 9, 2);
   ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(PAD + 0.5, 58.8);
-  ctx.lineTo(PAD + 9.5, 58.8);
+  ctx.moveTo(infoX + 0.5, 56.8);
+  ctx.lineTo(infoX + 9.5, 56.8);
   ctx.stroke();
   ctx.restore();
-  ctx.fillText(dateText, PAD + 15, 64.5);
+  ctx.fillText(dateText, infoX + 15, 62.5);
 
   // 헤더 구분선
   const dg = ctx.createLinearGradient(PAD, 0, PAD + CW, 0);
