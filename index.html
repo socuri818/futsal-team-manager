@@ -509,6 +509,7 @@
   }
 </style>
 <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -599,8 +600,7 @@
           <div class="sub">이름을 누르면 티어·포지션을 바로 수정할 수 있어요</div>
         </div>
         <div class="btn-row">
-          <button class="pill-btn" id="btnTogglePollPaste" type="button">📋 투표 반영</button>
-          <a class="prompt-btn" href="prompt:카톡 투표 캡처 이미지 보낼게요. 정회원 명단이랑 비교해서 출석체크 반영하고 차이 알려주세요.">📷 카톡 캡처 반영</a>
+          <button class="prompt-btn" id="btnUploadPollImg" type="button">📷 캡처 첨부</button><input type="file" id="inPollImage" accept="image/*" style="display:none" />
           <button class="pill-btn" id="btnCopyAttend">명단 공유</button>
           <button class="pill-btn" id="btnToggleAddMember">+ 팀원·용병</button>
         </div>
@@ -614,12 +614,18 @@
         <button class="f-chip" data-pos="GK">골레이로(GK)</button>
       </div>
 
-      <div class="inline-form" id="pastePollForm" style="flex-direction:column">
-        <div style="font-size:12px;font-weight:700;color:var(--ink)">📋 카톡 투표 결과 텍스트를 붙여넣으면 참석·보류·불참(미투표 포함)이 자동 반영돼요</div>
-        <textarea class="inp" id="inPollText" rows="5" style="width:100%;resize:vertical;font-size:12px" placeholder="예:&#10;참석&#10;경복, 김민규, 서정일&#10;보류&#10;김정만&#10;불참&#10;강혁구"></textarea>
-        <div class="btn-row" style="justify-content:flex-end">
-          <button class="btn-secondary" id="btnClosePollPaste" type="button">닫기</button>
-          <button class="btn-primary" id="btnApplyPollPaste" type="button">투표 반영</button>
+      <div class="inline-form" id="ocrPreviewBox" style="flex-direction:column">
+        <div id="ocrStatusText" style="font-size:12px;font-weight:800;color:var(--turf)">📷 캡처 이미지를 분석하고 있어요...</div>
+        <div id="ocrResultWrap" style="display:none;flex-direction:column;gap:6px;width:100%">
+          <div style="font-size:11.5px;color:var(--muted)">인식된 이름을 확인/수정한 뒤 적용하세요 (쉼표 구분, 나머지 정회원은 불참 처리)</div>
+          <label style="font-size:11.5px;font-weight:800;color:var(--turf)">참석</label>
+          <input class="inp" id="ocrInNames" style="width:100%" />
+          <label style="font-size:11.5px;font-weight:800;color:var(--amber)">보류</label>
+          <input class="inp" id="ocrMaybeNames" style="width:100%" />
+          <div class="btn-row" style="justify-content:flex-end;margin-top:4px">
+            <button class="btn-secondary" id="btnCloseOcr" type="button">닫기</button>
+            <button class="btn-primary" id="btnApplyOcr" type="button">출석체크 적용</button>
+          </div>
         </div>
       </div>
 
@@ -1685,55 +1691,114 @@ document.getElementById('btnSaveTeamProfile').addEventListener('click', () => {
 });
 
 
-document.getElementById('btnTogglePollPaste').addEventListener('click', () => {
-  document.getElementById('pastePollForm').classList.toggle('open');
+document.getElementById('btnUploadPollImg').addEventListener('click', () => {
+  document.getElementById('inPollImage').click();
 });
-document.getElementById('btnClosePollPaste').addEventListener('click', () => {
-  document.getElementById('pastePollForm').classList.remove('open');
+document.getElementById('btnCloseOcr').addEventListener('click', () => {
+  document.getElementById('ocrPreviewBox').classList.remove('open');
 });
-document.getElementById('btnApplyPollPaste').addEventListener('click', () => {
-  const raw = document.getElementById('inPollText').value.trim();
-  if (!raw) { toast('투표 텍스트를 붙여넣어 주세요'); return; }
-  const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  let mode = 'in';
-  const inNames = new Set(), maybeNames = new Set(), outNames = new Set();
-  for (const line of lines) {
-    if (/^(참석|참여|O|o)/.test(line) && line.length <= 12) { mode = 'in'; continue; }
-    if (/^(보류|미정|\?)/.test(line) && line.length <= 12) { mode = 'maybe'; continue; }
-    if (/^(불참|미참)/.test(line) && line.length <= 12) { mode = 'out'; continue; }
-    if (/^\d{1,2}\/\d{1,2}/.test(line) || /투표|마감|인원/.test(line)) continue;
-    const parts = line.split(/[,\s/·]+/).map(x => x.replace(/[()\[\]0-9]/g, '').trim()).filter(Boolean);
-    for (const name of parts) {
-      if (mode === 'in') inNames.add(name);
-      else if (mode === 'maybe') maybeNames.add(name);
-      else outNames.add(name);
+
+function matchKnownMember(token) {
+  const clean = token.replace(/[^가-힣a-zA-Z]/g, '');
+  if (clean.length < 2) return null;
+  for (const m of members) {
+    if (m.name.toLowerCase() === clean.toLowerCase()) return m.name;
+  }
+  // 1-char fuzzy match for Korean 3-char names
+  if (clean.length === 3) {
+    for (const m of members) {
+      if (m.name.length === 3) {
+        let same = 0;
+        for (let i = 0; i < 3; i++) if (m.name[i] === clean[i]) same++;
+        if (same >= 2) return m.name;
+      }
     }
   }
-  const known = new Set(members.map(m => m.name));
-  const extra = [];
-  for (const n of [...inNames, ...maybeNames, ...outNames]) {
-    if (!known.has(n)) extra.push(n);
+  return null;
+}
+
+document.getElementById('inPollImage').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const box = document.getElementById('ocrPreviewBox');
+  const statusEl = document.getElementById('ocrStatusText');
+  const wrapEl = document.getElementById('ocrResultWrap');
+  box.classList.add('open');
+  wrapEl.style.display = 'none';
+  statusEl.textContent = '📷 캡처 이미지 글자를 읽고 있어요... (처음엔 몇 초 걸릴 수 있어요)';
+  try {
+    if (!window.Tesseract) throw new Error('OCR 엔진을 불러오지 못했어요');
+    const res = await window.Tesseract.recognize(file, 'kor+eng', {
+      logger: m => {
+        if (m.status === 'recognizing text') {
+          statusEl.textContent = '📷 글자 인식 중... ' + Math.round((m.progress || 0) * 100) + '%';
+        }
+      }
+    });
+    const words = (res.data && res.data.words) || [];
+    // Find column headers (참석 / 보류 / 불참) by x position if laid out in columns
+    let xIn = null, xMaybe = null, xOut = null;
+    for (const wd of words) {
+      const t = (wd.text || '').trim();
+      const cx = (wd.bbox.x0 + wd.bbox.x1) / 2;
+      if (/참석/.test(t) && xIn === null) xIn = cx;
+      else if (/보류|미정/.test(t) && xMaybe === null) xMaybe = cx;
+      else if (/불참/.test(t) && xOut === null) xOut = cx;
+    }
+    const inList = [], maybeList = [], outList = [];
+    const seen = new Set();
+    for (const wd of words) {
+      const matched = matchKnownMember(wd.text || '');
+      if (!matched || seen.has(matched)) continue;
+      seen.add(matched);
+      const cx = (wd.bbox.x0 + wd.bbox.x1) / 2;
+      if (xIn !== null && (xMaybe !== null || xOut !== null)) {
+        const dists = [
+          { k: 'in', d: Math.abs(cx - xIn) },
+          { k: 'maybe', d: xMaybe !== null ? Math.abs(cx - xMaybe) : Infinity },
+          { k: 'out', d: xOut !== null ? Math.abs(cx - xOut) : Infinity }
+        ].sort((a, b) => a.d - b.d);
+        if (dists[0].k === 'in') inList.push(matched);
+        else if (dists[0].k === 'maybe') maybeList.push(matched);
+        else outList.push(matched);
+      } else {
+        inList.push(matched);
+      }
+    }
+    document.getElementById('ocrInNames').value = inList.join(', ');
+    document.getElementById('ocrMaybeNames').value = maybeList.join(', ');
+    statusEl.textContent = '✅ 인식이 끝났어요! 아래 명단 확인 후 적용을 눌러 주세요.';
+    wrapEl.style.display = 'flex';
+  } catch (err) {
+    statusEl.textContent = '⚠️ 이미지 인식 중 오류가 났어요: ' + (err.message || err);
   }
+});
+
+document.getElementById('btnApplyOcr').addEventListener('click', () => {
+  const parseList = str => str.split(/[,\s/·]+/).map(x => x.trim()).filter(Boolean);
+  const inSet = new Set(parseList(document.getElementById('ocrInNames').value));
+  const maybeSet = new Set(parseList(document.getElementById('ocrMaybeNames').value));
+  const known = new Set(members.map(m => m.name));
+  const extra = [...inSet, ...maybeSet].filter(n => !known.has(n));
   members.forEach(m => {
-    if (inNames.has(m.name)) m.status = 'in';
-    else if (maybeNames.has(m.name)) m.status = 'maybe';
-    else m.status = 'out'; // 미투표자도 불참 기본
+    if (inSet.has(m.name)) m.status = 'in';
+    else if (maybeSet.has(m.name)) m.status = 'maybe';
+    else m.status = 'out';
   });
   save('futsal_members_v3', members);
   if (extra.length > 0) {
-    diffAlert = '투표에 있으나 정회원 명단에 없는 인원: ' + extra.join(', ') + '\n필요하면 "+ 팀원·용병"으로 직접 추가해 주세요.';
+    diffAlert = '캡처에 있으나 정회원 명단에 없는 인원: ' + extra.join(', ') + '\n필요하면 "+ 팀원·용병"으로 직접 추가해 주세요.';
     save('futsal_diff_alert_v3', diffAlert);
   } else {
     diffAlert = null;
     save('futsal_diff_alert_v3', null);
   }
-  document.getElementById('pastePollForm').classList.remove('open');
-  document.getElementById('inPollText').value = '';
+  document.getElementById('ocrPreviewBox').classList.remove('open');
   renderDiffAlert();
   renderAttendance();
-  toast('투표 반영 완료 (참석 ' + inNames.size + ' · 보류 ' + maybeNames.size + ')');
+  toast('캡처 반영 완료 (참석 ' + inSet.size + ' · 보류 ' + maybeSet.size + ')');
 });
-
 function renderAll() {
   renderTeamProfile();
   renderDiffAlert();
