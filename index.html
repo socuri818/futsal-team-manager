@@ -1825,8 +1825,8 @@ document.getElementById('btnApplyRoster').addEventListener('click', () => {
   teams = [];
   document.getElementById('rosterOcrBox').classList.remove('open');
   document.getElementById('rosterOcrStatus').style.display = 'none';
-  document.getElementById('teamSetupCard').classList.remove('open');
   renderAll();
+  document.getElementById('teamSetupCard').classList.remove('open');
   toast(names.length + '명의 팀원을 세팅했어요!');
 });
 
