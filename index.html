@@ -1868,10 +1868,271 @@ function renderPosterImage(kind) {
   return cv;
 }
 
+// ===== 풋살 포스터: 출석부 (연간 월별 표) =====
+const LEDGER_W = 600;        // 논리 폭 (canvas 2배 = 1200px, 12개월 표가 뭉개지지 않게)
+const LEDGER_SCALE = 2;
+const LEDGER_PAD = 24;
+let ledgerPosterYear = '';
+
+function buildLedgerPosterModel() {
+  const sel = document.getElementById('lgYearSel');
+  const year = String((sel && sel.value) || lgYear);
+  // 월별 참석 수·경기수는 출석부 표와 똑같은 계산(getLedgerStats)을 쓴다
+  const stats = getLedgerStats(year);
+  const teamName = (teamProfile && teamProfile.name && String(teamProfile.name).trim()) || 'FC 풋살 매니저';
+  const rows = members.filter(m => !m.guest).map(m => {
+    const tot = stats.memTotal[m.name] || 0;
+    return {
+      name: m.name,
+      months: (stats.memMonth[m.name] || Array(13).fill(0)).slice(),
+      total: tot,
+      rate: stats.totalGames ? Math.round((tot / stats.totalGames) * 100) : 0
+    };
+  }).sort((a, b) => (b.total - a.total) || a.name.localeCompare(b.name, 'ko'));
+  const avgRate = rows.length ? Math.round(rows.reduce((s, r) => s + r.rate, 0) / rows.length) : 0;
+  return { year, totalGames: stats.totalGames, monthGames: stats.monthGames, rows, avgRate, teamName };
+}
+
+function ledgerPosterLayout(m) {
+  const headH = 28, subH = 20, rowH = 26;
+  const tableTop = 100;
+  const bodyH = Math.max(1, m.rows.length) * rowH;
+  const tableH = headH + subH + bodyH + 6;
+  // 푸터: 표 아래 24px 여백 + 구분선 + 워터마크 30px
+  return { headH, subH, rowH, tableTop, tableH, height: tableTop + tableH + 54 };
+}
+
+// 출석부 표 본문 그리기 (측정 없이 결정적으로 그린다)
+function drawLedgerPoster(ctx, m, lay) {
+  const W = LEDGER_W, PAD = LEDGER_PAD, CW = W - PAD * 2;
+  const F = POSTER_FONT;
+  const { headH, subH, rowH, tableTop, tableH } = lay;
+
+  // ---------- 헤더 ----------
+  const badgeW = 34, badgeH = 38;
+  posterJersey(ctx, PAD, 20, badgeW, badgeH, POSTER_VOLT, String(m.teamName).slice(0, 1));
+  const infoX = PAD + badgeW + 12;
+
+  const pillLabel = 'ATTENDANCE LEDGER';
+  ctx.font = '800 9.5px ' + F;
+  const pillW = posterSpacedWidth(ctx, pillLabel, 1.1) + 22;
+  ctx.font = '800 18.5px ' + F;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(posterFit(ctx, m.teamName, Math.max(64, CW - badgeW - 14 - pillW - 10)), infoX, 42);
+  posterPill(ctx, pillLabel, PAD + CW, 31, POSTER_VOLT, '#0A2413', '800 9.5px ' + F, 1.1, 11, 21);
+
+  // 연도 · 요약 (팀명 아래)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(182, 245, 0, 0.8)';
+  ctx.lineWidth = 1.2;
+  posterPath(ctx, infoX + 0.5, 53.5, 9, 9, 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(infoX + 0.5, 56.8);
+  ctx.lineTo(infoX + 9.5, 56.8);
+  ctx.stroke();
+  ctx.restore();
+
+  const subtitle = m.year + '년 출석부 · 총 ' + m.totalGames + '경기 · 평균 참석률 ' + m.avgRate + '%';
+  ctx.font = '600 11.5px ' + F;
+  ctx.fillStyle = 'rgba(226, 240, 231, 0.72)';
+  ctx.fillText(posterFit(ctx, subtitle, CW - (infoX - PAD) - 8), infoX + 15, 62.5);
+
+  // 헤더 구분선
+  const dg = ctx.createLinearGradient(PAD, 0, PAD + CW, 0);
+  dg.addColorStop(0, 'rgba(182, 245, 0, 0.75)');
+  dg.addColorStop(0.5, 'rgba(182, 245, 0, 0.22)');
+  dg.addColorStop(1, 'rgba(255, 255, 255, 0.04)');
+  ctx.strokeStyle = dg;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(PAD, 82);
+  ctx.lineTo(PAD + CW, 82);
+  ctx.stroke();
+
+  // ---------- 표 ----------
+  const colName = 96, colMonth = 28, colTotal = 54, colRate = 66;
+  const xName = PAD;
+  const xMonths = PAD + colName;
+  const xTotal = xMonths + colMonth * 12;
+  const xRate = xTotal + colTotal;
+  const centerOf = i => xMonths + (i - 0.5) * colMonth;
+
+  // 카드 배경(배경 코트 라인 위에 깔아 글자가 또렷하게)
+  posterPath(ctx, PAD, tableTop, CW, tableH, 14);
+  ctx.fillStyle = 'rgba(7, 24, 16, 0.66)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.save();
+  posterPath(ctx, PAD, tableTop, CW, tableH, 14);
+  ctx.clip();
+
+  // 헤더 밴드 · 서브헤더 밴드
+  const hg = ctx.createLinearGradient(PAD, tableTop, PAD + CW, tableTop + headH);
+  hg.addColorStop(0, 'rgba(182, 245, 0, 0.22)');
+  hg.addColorStop(1, 'rgba(182, 245, 0, 0.05)');
+  ctx.fillStyle = hg;
+  ctx.fillRect(PAD, tableTop, CW, headH);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+  ctx.fillRect(PAD, tableTop + headH, CW, subH);
+
+  // 세로 구분선
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+  ctx.lineWidth = 1;
+  [xMonths, xTotal, xRate].forEach(x => {
+    ctx.beginPath();
+    ctx.moveTo(x, tableTop + 4);
+    ctx.lineTo(x, tableTop + tableH - 4);
+    ctx.stroke();
+  });
+
+  // 헤더 행
+  const hy = tableTop + headH / 2 + 0.5;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'start';
+  ctx.font = '800 9.5px ' + F;
+  ctx.fillStyle = 'rgba(234, 244, 236, 0.92)';
+  ctx.fillText('이름', xName + 12, hy);
+
+  ctx.textAlign = 'center';
+  for (let i = 1; i <= 12; i++) {
+    ctx.font = '800 9.2px ' + F;
+    ctx.fillStyle = 'rgba(234, 244, 236, 0.84)';
+    ctx.fillText(String(i), centerOf(i), hy);
+  }
+  ctx.font = '800 9px ' + F;
+  ctx.fillStyle = POSTER_VOLT;
+  ctx.fillText('합계', xTotal + colTotal / 2, hy);
+  ctx.fillText('참석률', xRate + colRate / 2, hy);
+
+  // 서브헤더 (월별 경기수)
+  const sy = tableTop + headH + subH / 2 + 0.5;
+  ctx.textAlign = 'start';
+  ctx.font = '700 8.5px ' + F;
+  ctx.fillStyle = 'rgba(206, 226, 215, 0.55)';
+  ctx.fillText('경기수', xName + 12, sy);
+
+  ctx.textAlign = 'center';
+  for (let i = 1; i <= 12; i++) {
+    const g = m.monthGames[i] || 0;
+    ctx.font = '800 9.2px ' + F;
+    ctx.fillStyle = g ? 'rgba(182, 245, 0, 0.86)' : 'rgba(206, 226, 215, 0.30)';
+    ctx.fillText(g ? String(g) : '–', centerOf(i), sy);
+  }
+  ctx.font = '800 9.2px ' + F;
+  ctx.fillStyle = 'rgba(182, 245, 0, 0.86)';
+  ctx.fillText(String(m.totalGames), xTotal + colTotal / 2, sy);
+  ctx.restore();
+
+  // 멤버 행
+  const bodyTop = tableTop + headH + subH;
+  if (!m.rows.length) {
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'start';
+    ctx.font = '600 11px ' + F;
+    ctx.fillStyle = 'rgba(230, 242, 235, 0.5)';
+    ctx.fillText('아직 등록된 팀원이 없어요', xName + 12, bodyTop + rowH / 2);
+  }
+
+  m.rows.forEach((r, ri) => {
+    const top = bodyTop + ri * rowH;
+    const cy = top + rowH / 2 + 0.5;
+
+    if (ri % 2 === 1) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.028)';
+      ctx.fillRect(PAD + 1, top, CW - 2, rowH);
+    }
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(PAD + 1, top);
+    ctx.lineTo(PAD + CW - 1, top);
+    ctx.stroke();
+
+    // 이름
+    ctx.textAlign = 'start';
+    ctx.font = '700 11.5px ' + F;
+    ctx.fillStyle = '#F3F9F5';
+    ctx.fillText(posterFit(ctx, r.name, colName - 18), xName + 12, cy + 0.5);
+
+    // 월별 참석 횟수
+    ctx.textAlign = 'center';
+    for (let i = 1; i <= 12; i++) {
+      const c = r.months[i] || 0;
+      ctx.font = '800 10.4px ' + F;
+      if (c > 0) {
+        ctx.fillStyle = POSTER_VOLT;
+        ctx.fillText(String(c), centerOf(i), cy + 0.5);
+      } else {
+        ctx.fillStyle = 'rgba(206, 226, 215, 0.26)';
+        ctx.fillText('–', centerOf(i), cy + 0.5);
+      }
+    }
+
+    // 합계
+    ctx.font = '800 11.5px ' + F;
+    ctx.fillStyle = r.total > 0 ? '#FFFFFF' : 'rgba(206, 226, 215, 0.35)';
+    ctx.fillText(String(r.total), xTotal + colTotal / 2, cy + 0.5);
+
+    // 참석률 pill
+    const rate = r.rate;
+    const pillColor = rate >= 70 ? POSTER_VOLT : (rate >= 40 ? '#38BDF8' : 'rgba(206, 226, 215, 0.55)');
+    const pillBg = rate >= 70 ? posterRGBA(POSTER_VOLT, 0.20)
+      : (rate >= 40 ? posterRGBA('#38BDF8', 0.18) : 'rgba(255, 255, 255, 0.06)');
+    const pw = 44, ph = 16;
+    posterPath(ctx, xRate + colRate / 2 - pw / 2, top + rowH / 2 - ph / 2, pw, ph, ph / 2);
+    ctx.fillStyle = pillBg;
+    ctx.fill();
+    ctx.font = '800 9px ' + F;
+    ctx.fillStyle = pillColor;
+    ctx.fillText(m.totalGames ? rate + '%' : '–', xRate + colRate / 2, cy + 0.5);
+  });
+
+  // ---------- 푸터 ----------
+  const fy = tableTop + tableH + 24;
+  const fg = ctx.createLinearGradient(PAD, 0, PAD + CW, 0);
+  fg.addColorStop(0, 'rgba(182, 245, 0, 0.45)');
+  fg.addColorStop(1, 'rgba(255, 255, 255, 0.04)');
+  ctx.strokeStyle = fg;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(PAD, fy);
+  ctx.lineTo(PAD + CW, fy);
+  ctx.stroke();
+
+  posterBall(ctx, PAD + 5, fy + 15, 5.2);
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = '700 9.5px ' + F;
+  ctx.fillStyle = 'rgba(206, 226, 215, 0.6)';
+  ctx.fillText(posterFit(ctx, m.teamName + ' · FUTSAL TEAM MANAGER', CW - 22), PAD + 16, fy + 19);
+}
+
+function renderLedgerPosterImage() {
+  const model = buildLedgerPosterModel();
+  ledgerPosterYear = model.year;
+  const lay = ledgerPosterLayout(model);
+
+  const cv = document.createElement('canvas');
+  cv.width = LEDGER_W * LEDGER_SCALE;
+  cv.height = lay.height * LEDGER_SCALE;
+  const ctx = cv.getContext('2d');
+  ctx.save();
+  ctx.scale(LEDGER_SCALE, LEDGER_SCALE);
+  paintPosterBackground(ctx, LEDGER_W, lay.height);
+  drawLedgerPoster(ctx, model, lay);
+  ctx.restore();
+  return cv;
+}
+
 let posterCanvas = null;
 let posterBlob = null;
 let posterBlobUrl = null;
 let posterFileName = 'futsal-poster.png';
+let posterShareText = '풋살 매치데이 포스터';
 
 function posterStamp() {
   const d = new Date();
@@ -1891,7 +2152,7 @@ function openPosterModal(kind) {
 
   let cv;
   try {
-    cv = renderPosterImage(kind);
+    cv = kind === 'ledger' ? renderLedgerPosterImage() : renderPosterImage(kind);
   } catch (err) {
     console.warn('[poster] render failed', err);
     toast('포스터를 만들지 못했어요');
@@ -1901,12 +2162,17 @@ function openPosterModal(kind) {
   posterCanvas = cv;
   posterBlob = null;
   if (posterBlobUrl) { try { URL.revokeObjectURL(posterBlobUrl); } catch (e) {} posterBlobUrl = null; }
-  posterFileName = 'futsal-' + (kind === 'teams' ? 'teams' : 'roster') + '-' + posterStamp() + '.png';
+  const stamp = posterStamp();
+  const titleText = kind === 'teams' ? '팀 구성 포스터' : (kind === 'ledger' ? '출석부 포스터' : '명단 포스터');
+  posterFileName = kind === 'ledger'
+    ? 'futsal-ledger-' + (ledgerPosterYear || lgYear) + '.png'
+    : 'futsal-' + (kind === 'teams' ? 'teams' : 'roster') + '-' + stamp + '.png';
+  posterShareText = kind === 'ledger' ? '풋살 출석부' : '풋살 매치데이 포스터';
 
   const img = document.getElementById('sharePosterImg');
   img.src = cv.toDataURL('image/png');
-  img.alt = (kind === 'teams' ? '팀 구성' : '명단') + ' 포스터';
-  document.getElementById('imgShareTitle').textContent = kind === 'teams' ? '팀 구성 포스터' : '명단 포스터';
+  img.alt = titleText;
+  document.getElementById('imgShareTitle').textContent = titleText;
 
   const saveLink = document.getElementById('btnSaveImg');
   saveLink.removeAttribute('href');
@@ -1945,7 +2211,7 @@ async function sharePosterImage() {
     const payload = {
       files: [file],
       title: document.getElementById('imgShareTitle').textContent,
-      text: '풋살 매치데이 포스터'
+      text: posterShareText
     };
     if (!navigator.share || !navigator.canShare || !navigator.canShare({ files: [file] })) {
       toast('이 브라우저는 이미지 공유를 지원하지 않아요 — 길게 눌러 저장해 주세요');
@@ -2841,19 +3107,8 @@ document.getElementById('inExcelFile').addEventListener('change', async (e) => {
 });
 
 document.getElementById('btnCopyLedger').addEventListener('click', () => {
-  const yearGames = getYearHistory();
-  const totalGames = yearGames.length;
-  const counts = {};
-  members.forEach(m => { counts[m.name] = 0; });
-  yearGames.forEach(g => g.attendees.forEach(n => { counts[n] = (counts[n] || 0) + 1; }));
-  const lines = members.filter(m => !m.guest)
-    .sort((a, b) => (counts[b.name] || 0) - (counts[a.name] || 0))
-    .map(m => {
-      const c = counts[m.name] || 0;
-      const pct = totalGames ? Math.round((c / totalGames) * 100) : 0;
-      return `${m.name}: ${c}/${totalGames}회 (${pct}%)`;
-    });
-  showShareText(`[${lgYear}년 출석부 · 총 ${totalGames}경기]\n` + lines.join('\n'), 'ledgerShareBox');
+  // 텍스트 요약 대신 풋살 포스터 이미지(월별 출석부 표)를 만들어 공유한다
+  openPosterModal('ledger');
 });
 
 
