@@ -1958,9 +1958,12 @@ function drawLedgerPoster(ctx, m, lay) {
   const xRate = xTotal + colTotal;
   const centerOf = i => xMonths + (i - 0.5) * colMonth;
 
-  // 카드 배경(배경 코트 라인 위에 깔아 글자가 또렷하게)
+  // 카드 배경(배경 코트 라인이 표 안으로 비치지 않게 불투명하게 깐다)
   posterPath(ctx, PAD, tableTop, CW, tableH, 14);
-  ctx.fillStyle = 'rgba(7, 24, 16, 0.66)';
+  const cardBg = ctx.createLinearGradient(PAD, tableTop, PAD, tableTop + tableH);
+  cardBg.addColorStop(0, 'rgba(9, 27, 19, 0.96)');
+  cardBg.addColorStop(1, 'rgba(7, 23, 16, 0.94)');
+  ctx.fillStyle = cardBg;
   ctx.fill();
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
   ctx.lineWidth = 1;
@@ -2083,11 +2086,13 @@ function drawLedgerPoster(ctx, m, lay) {
     const pillBg = rate >= 70 ? posterRGBA(POSTER_VOLT, 0.20)
       : (rate >= 40 ? posterRGBA('#38BDF8', 0.18) : 'rgba(255, 255, 255, 0.06)');
     const pw = 44, ph = 16;
-    posterPath(ctx, xRate + colRate / 2 - pw / 2, top + rowH / 2 - ph / 2, pw, ph, ph / 2);
-    ctx.fillStyle = pillBg;
-    ctx.fill();
+    if (m.totalGames) {
+      posterPath(ctx, xRate + colRate / 2 - pw / 2, top + rowH / 2 - ph / 2, pw, ph, ph / 2);
+      ctx.fillStyle = pillBg;
+      ctx.fill();
+    }
     ctx.font = '800 9px ' + F;
-    ctx.fillStyle = pillColor;
+    ctx.fillStyle = m.totalGames ? pillColor : 'rgba(206, 226, 215, 0.30)';
     ctx.fillText(m.totalGames ? rate + '%' : '–', xRate + colRate / 2, cy + 0.5);
   });
 
