@@ -96,15 +96,16 @@
   .pill-btn:active { transform: scale(0.97); }
 
   .tabs {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px;
     background: var(--surface-2); padding: 4px; border-radius: 12px;
     margin-bottom: 14px; border: 1px solid var(--line);
   }
   .tab {
     border: 0; background: transparent; color: var(--muted);
-    padding: 10px 4px; border-radius: 9px;
-    font-size: 13px; font-weight: 800; cursor: pointer;
+    padding: 10px 2px; border-radius: 9px;
+    font-size: clamp(10px, 3.05vw, 13px); font-weight: 800; cursor: pointer;
     transition: background .15s, color .15s; white-space: nowrap;
+    min-width: 0; overflow: hidden; text-overflow: ellipsis;
   }
   .tab.active {
     background: #0f1712; color: var(--volt);
@@ -609,6 +610,226 @@
     flex: 0.85 1 0; width: 0; min-width: 0; max-width: 100%;
     padding: 8px 4px; font-size: 12px; text-align: center;
   }
+  /* ── 회비내역 (dues) ── */
+  .dues-stats {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px; margin-bottom: 12px;
+  }
+  .dues-stat {
+    background: var(--surface); border: 1.5px solid var(--line);
+    border-radius: 12px; padding: 10px 6px; text-align: center; min-width: 0;
+  }
+  .dues-stat.balance { border-color: var(--turf); background: var(--turf-soft); }
+  .ds-lbl {
+    font-size: 10.5px; color: var(--muted); font-weight: 800;
+    white-space: nowrap; letter-spacing: -0.02em;
+  }
+  .ds-num {
+    font-family: "Barlow Condensed", "JetBrains Mono", sans-serif;
+    font-size: clamp(14px, 4.35vw, 21px); font-weight: 800; line-height: 1.2;
+    margin-top: 2px; font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .ds-unit {
+    font-family: Pretendard, sans-serif; font-size: 10px; font-weight: 700;
+    color: var(--muted); margin-left: 2px;
+  }
+  .ds-sub { font-size: 10px; color: var(--muted); font-weight: 700; margin-top: 2px; }
+
+  .acct-row {
+    background: var(--surface-2); border-radius: 11px;
+    padding: 10px 12px; border-left: 4px solid #fee500;
+  }
+  .acct-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .bank-chip {
+    font-size: 11px; font-weight: 800; background: #fee500; color: #1a1a1a;
+    border-radius: 6px; padding: 3px 7px; flex-shrink: 0;
+  }
+  .acct-no {
+    margin-top: 6px; font-size: clamp(15px, 5vw, 20px); font-weight: 800;
+    letter-spacing: 0.02em; white-space: nowrap;
+    -webkit-user-select: text; user-select: text;
+  }
+  .copy-hint {
+    margin-left: auto; font-size: 10.5px; font-weight: 700; color: var(--muted);
+    flex-shrink: 0;
+  }
+  .acct-note {
+    margin-top: 8px; font-size: 12px; font-weight: 700; color: var(--amber);
+    background: var(--amber-soft); border-radius: 8px; padding: 6px 10px;
+  }
+  .acct-meta {
+    display: flex; flex-wrap: wrap; gap: 4px 12px;
+    margin-top: 7px; font-size: 11.5px; font-weight: 700; color: var(--muted);
+  }
+  .fs-field { flex: 1 1 128px; min-width: 0; }
+  .fs-field .inp { width: 100%; flex: none; }
+  .fs-lbl { font-size: 10.5px; font-weight: 800; color: var(--muted); margin: 0 0 4px 2px; }
+
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 6px 12px;
+    font-size: 11px; font-weight: 700; color: var(--muted); margin: 0 0 9px;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+
+  .dues-tbl { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
+  .dues-tbl th, .dues-tbl td {
+    border-bottom: 1px solid var(--line); text-align: center; padding: 5px 3px;
+  }
+  .dues-tbl th {
+    background: var(--surface-2); color: var(--muted);
+    font-weight: 800; font-size: 10.5px;
+  }
+  .dues-tbl td.mcell { width: 32px; min-width: 32px; height: 32px; cursor: pointer; }
+  .dues-tbl td.mcell:active { background: var(--turf-soft); }
+  .dues-tbl tbody tr:last-child td { border-bottom: 0; }
+  .dues-tbl tfoot td {
+    border-top: 1.5px solid var(--line); border-bottom: 0; background: var(--surface-2);
+    font-size: 10.5px; color: var(--muted); font-weight: 800; padding: 7px 3px;
+  }
+  .dues-tbl .sticky-col {
+    position: sticky; left: 0; background: var(--surface); z-index: 1;
+    text-align: left; font-weight: 800; font-size: 12px; padding: 5px 8px;
+    border-right: 1.5px solid var(--line); min-width: 62px;
+  }
+  .dues-tbl th.sticky-col { background: var(--surface-2); z-index: 2; }
+  .dues-tbl tfoot td.sticky-col { background: var(--surface-2); }
+  .dues-tbl td.note-cell {
+    text-align: left; font-size: 10.5px; font-weight: 700; color: var(--muted);
+    padding: 5px 8px; max-width: 96px; cursor: pointer;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .dues-tbl td.note-cell.has { color: var(--ink); }
+  .dues-tbl td.sum-cell {
+    font-size: 10.5px; color: var(--muted); font-weight: 800; padding: 5px 6px;
+  }
+
+  .mk {
+    display: inline-grid; place-items: center;
+    width: 22px; height: 22px; border-radius: 7px;
+    font-size: 10.5px; font-weight: 800; font-style: normal; line-height: 1;
+  }
+  .mk.paid { background: var(--turf); color: #fff; }
+  .mk.exempt { background: var(--amber-soft); color: var(--amber); border: 1px dashed var(--amber); }
+  .mk.absent { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  .mk.none { background: transparent; color: var(--muted); border: 1.5px dashed var(--line); opacity: 0.75; }
+
+  .dues-edit {
+    background: var(--surface-2); border: 1.5px solid var(--turf);
+    border-radius: 11px; padding: 10px; margin-top: 9px;
+  }
+  .de-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 11.5px; font-weight: 800; color: var(--muted); margin-bottom: 7px;
+  }
+  .de-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .dues-edit .inp { flex: 1 1 108px; padding: 7px 9px; font-size: 12.5px; }
+  .dues-edit .btn-primary { padding: 7px 11px; font-size: 12px; }
+  .dues-edit .del-btn { padding: 7px 9px; font-size: 12px; color: var(--red); }
+
+  /* ── 12개월 완납 (pay in full) ── */
+  .pill-btn.solid {
+    border-color: var(--turf); background: var(--turf); color: #fff;
+  }
+  @media (prefers-color-scheme: dark) {
+    .pill-btn.solid { color: #06180d; }
+  }
+  .bulk-panel {
+    display: none;
+    border: 1.5px solid var(--turf);
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 11px;
+    margin: 0 0 12px;
+  }
+  .bulk-panel.open { display: block; }
+  .bulk-head {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 8px; margin-bottom: 9px;
+  }
+  .bulk-title {
+    font-family: "Do Hyeon", Pretendard, sans-serif;
+    font-size: 15px; letter-spacing: 0.01em; line-height: 1.2;
+  }
+  .bulk-sub { font-size: 11px; font-weight: 700; color: var(--muted); margin-top: 3px; }
+  .bulk-tools { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 9px; }
+  .bulk-scroll { position: relative; }
+  .bulk-scroll::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 26px;
+    background: linear-gradient(to bottom, transparent, var(--surface));
+    pointer-events: none; opacity: 1; transition: opacity .18s;
+  }
+  .bulk-scroll.at-end::after { opacity: 0; }
+  .bulk-list {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    max-height: 46vh; overflow-y: auto;
+    -webkit-overflow-scrolling: touch; padding: 1px;
+  }
+  @media (max-width: 359px) {
+    .bulk-list { grid-template-columns: 1fr; max-height: none; }
+  }
+  .bulk-item {
+    display: flex; align-items: center; gap: 7px;
+    border: 1.5px solid var(--line); border-radius: 9px;
+    background: var(--surface); padding: 8px 9px;
+    font-size: 12.5px; font-weight: 800; cursor: pointer; min-width: 0;
+    -webkit-user-select: none; user-select: none;
+  }
+  .bulk-item input {
+    width: 16px; height: 16px; margin: 0; flex-shrink: 0;
+    accent-color: var(--turf);
+  }
+  .bulk-item .bulk-name {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .bulk-tag {
+    margin-left: auto; flex-shrink: 0;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 5px;
+  }
+  .bulk-tag.warn { background: var(--amber-soft); color: var(--amber); }
+  .bulk-tag.ok { background: var(--turf-soft); color: var(--turf); }
+  .bulk-item.unpaid { border-color: rgba(217, 119, 6, 0.45); }
+  .bulk-item.on { border-color: var(--turf); background: var(--turf-soft); }
+  .bulk-item.on .bulk-name { color: var(--turf); }
+  .bulk-apply { width: 100%; margin-top: 10px; padding: 11px 12px; font-size: 13.5px; }
+
+  .de-quick {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line);
+  }
+  .de-quick-text { flex: 1 1 128px; min-width: 0; font-size: 11px; font-weight: 700; color: var(--muted); }
+  .btn-payall {
+    border: 0; background: var(--turf); color: #fff;
+    padding: 8px 12px; border-radius: 9px;
+    font-size: 12.5px; font-weight: 800; cursor: pointer;
+    flex-shrink: 0; white-space: nowrap;
+  }
+  .btn-payall:active { transform: scale(0.97); }
+  @media (prefers-color-scheme: dark) {
+    .btn-payall { color: #06180d; }
+  }
+
+  .entry-row {
+    display: flex; align-items: center; gap: 9px; padding: 9px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .entry-row:last-child { border-bottom: 0; padding-bottom: 0; }
+  .entry-date { flex-shrink: 0; width: 40px; font-size: 11px; font-weight: 800; color: var(--muted); }
+  .entry-main { flex: 1; min-width: 0; }
+  .entry-title { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .entry-sub { font-size: 10px; font-weight: 800; color: var(--muted); margin-top: 1px; }
+  .entry-amt { flex-shrink: 0; font-size: 12.5px; font-weight: 800; }
+  .entry-amt.out { color: var(--ink); }
+  .entry-amt.in { color: var(--turf); }
+  .entry-del {
+    flex-shrink: 0; border: 0; background: transparent; color: var(--muted);
+    font-size: 12px; font-weight: 800; padding: 4px 2px; cursor: pointer;
+    min-width: 24px; white-space: nowrap;
+  }
+  .entry-del.armed { color: var(--red); }
 </style>
 <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" crossorigin="anonymous"></script>
 <script>
@@ -686,6 +907,7 @@ if ('serviceWorker' in navigator) {
     <button class="tab" data-tab="teams">팀짜기</button>
     <button class="tab" data-tab="bookings">구장예약</button>
     <button class="tab" data-tab="ledger">출석부</button>
+    <button class="tab" data-tab="dues">회비내역</button>
   </div>
 
   <!-- TAB 1: ATTENDANCE -->
@@ -945,6 +1167,146 @@ if ('serviceWorker' in navigator) {
       <div id="ledgerHistoryList"></div>
     </div>
   </section>
+
+  <!-- TAB 5: DUES -->
+  <section class="panel" id="panel-dues">
+    <div class="dues-stats">
+      <div class="dues-stat">
+        <div class="ds-lbl">총 납부(수입)</div>
+        <div class="ds-num c-green"><span id="duesIncome">0</span><span class="ds-unit">원</span></div>
+        <div class="ds-sub" id="duesIncomeSub">회비 0건</div>
+      </div>
+      <div class="dues-stat">
+        <div class="ds-lbl">총 지출</div>
+        <div class="ds-num c-amber"><span id="duesExpense">0</span><span class="ds-unit">원</span></div>
+        <div class="ds-sub" id="duesExpenseSub">0건</div>
+      </div>
+      <div class="dues-stat balance">
+        <div class="ds-lbl">현재 잔액</div>
+        <div class="ds-num c-green" id="duesBalanceWrap"><span id="duesBalance">0</span><span class="ds-unit">원</span></div>
+        <div class="ds-sub" id="duesBalanceSub">수입 − 지출</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">회비 통장</h2>
+          <div class="sub">회비는 아래 계좌로 보내 주세요</div>
+        </div>
+        <button class="pill-btn" id="btnToggleDuesSettings">설정</button>
+      </div>
+
+      <div class="acct-row">
+        <div class="acct-top">
+          <span class="bank-chip" id="duesBank">카카오 뱅크</span>
+          <span class="copy-hint">길게 눌러 복사</span>
+        </div>
+        <div class="acct-no mono" id="duesAccount">7942-14-11190</div>
+      </div>
+      <div class="acct-note" id="duesFeeNote">* 민규, 대곤, +@ 회비 면제</div>
+      <div class="acct-meta">
+        <span id="duesFeeMeta">월 회비 5,000원</span>
+        <span id="duesCarryMeta">이월금 0원</span>
+      </div>
+
+      <div class="inline-form" id="duesSettingsForm">
+        <div class="fs-field">
+          <div class="fs-lbl">월 회비 (원)</div>
+          <input class="inp" id="inDuesFee" type="number" inputmode="numeric" min="0" step="100" />
+        </div>
+        <div class="fs-field">
+          <div class="fs-lbl">이월금 (원)</div>
+          <input class="inp" id="inDuesCarry" type="number" inputmode="numeric" step="100" />
+        </div>
+        <div class="fs-field">
+          <div class="fs-lbl">계좌번호</div>
+          <input class="inp" id="inDuesAccount" placeholder="예: 7942-14-11190" />
+        </div>
+        <div class="fs-field">
+          <div class="fs-lbl">안내 문구</div>
+          <input class="inp" id="inDuesFeeNote" placeholder="예: * 민규, 대곤, +@ 회비 면제" />
+        </div>
+        <button class="btn-primary" id="btnSaveDuesSettings" type="button">저장</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">월별 회비 납부표</h2>
+          <div class="sub">칸을 누르면 미납 → 납부 → 면제 → 결장 · 가로로 밀면 12월까지 보여요</div>
+        </div>
+        <div class="btn-row">
+          <button class="pill-btn solid" id="btnToggleDuesBulk" type="button">✅ 일괄 완납</button>
+          <button class="pill-btn" id="btnToggleAddDuesMember">+ 인원 추가</button>
+        </div>
+      </div>
+
+      <div class="inline-form" id="addDuesMemberForm">
+        <input class="inp" id="inDuesName" placeholder="이름" />
+        <input class="inp" id="inDuesNote" placeholder="비고 (선택)" />
+        <button class="btn-primary" id="btnAddDuesMember" type="button">추가</button>
+      </div>
+
+      <div class="bulk-panel" id="duesBulkPanel">
+        <div class="bulk-head">
+          <div>
+            <div class="bulk-title">✅ 12개월 일괄 완납</div>
+            <div class="bulk-sub" id="duesBulkSummary"></div>
+          </div>
+          <button class="del-btn" id="btnCloseDuesBulk" type="button" style="padding:2px 6px">닫기</button>
+        </div>
+        <div class="bulk-tools">
+          <button class="f-chip" id="btnBulkSelectUnpaid" type="button">미완납자 전체 선택</button>
+          <button class="f-chip" id="btnBulkClear" type="button">선택 해제</button>
+        </div>
+        <div class="bulk-scroll">
+          <div class="bulk-list" id="duesBulkList"></div>
+        </div>
+        <button class="btn-primary bulk-apply" id="btnBulkApply" type="button">선택 인원 12개월 완납 처리</button>
+      </div>
+
+      <div class="legend">
+        <span><i class="mk paid">O</i>납부</span>
+        <span><i class="mk none">·</i>미납</span>
+        <span><i class="mk exempt">면</i>면제</span>
+        <span><i class="mk absent">결</i>결장</span>
+        <span style="color:var(--turf)">비고 칸을 누르면 이름·비고 수정</span>
+      </div>
+
+      <div class="tbl-wrap">
+        <table class="dues-tbl" id="duesTable"></table>
+      </div>
+      <div id="duesEditBox"></div>
+      <div class="sub" id="duesMemberCount" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">2026 지출 내역</h2>
+          <div class="sub">최근 내역이 맨 위에 보여요</div>
+        </div>
+        <button class="pill-btn" id="btnToggleAddDuesEntry">+ 내역 추가</button>
+      </div>
+
+      <div class="inline-form" id="addDuesEntryForm">
+        <div class="dt-row">
+          <input class="inp" id="inDueDate" type="date" />
+          <select class="sel" id="inDueType">
+            <option value="out">지출</option>
+            <option value="in">입금</option>
+          </select>
+        </div>
+        <input class="inp" id="inDueTitle" placeholder="내용 (예: 음료, 신년회)" />
+        <input class="inp" id="inDueAmount" type="number" inputmode="numeric" placeholder="금액 (원)" />
+        <button class="btn-primary" id="btnAddDuesEntry" type="button">저장</button>
+      </div>
+
+      <div id="duesEntryList"></div>
+    </div>
+  </section>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -1061,7 +1423,8 @@ const FIREBASE_CONFIG = {
 };
 var SYNCED_KEYS = [
   'futsal_team_profile_v3', 'futsal_match_v3', 'futsal_members_v3',
-  'futsal_bookings_v3', 'futsal_history_v3', 'futsal_ledger_adj_v3'
+  'futsal_bookings_v3', 'futsal_history_v3', 'futsal_ledger_adj_v3',
+  'futsal_dues_v3'
 ];
 const SYNC_ROOM_KEY = 'futsal_team_room_v3';
 const SYNC_DEFAULT_ROOM = 'winwin-main';
@@ -1123,6 +1486,7 @@ function buildTeamPayload() {
     bookings: bookings,
     historyLog: historyLog,
     ledgerAdj: ledgerAdj,
+    dues: dues,
     updatedAt: Date.now(),
     updatedBy: SYNC_CLIENT_ID
   };
@@ -1141,7 +1505,8 @@ function backupLocalOnce() {
       members: load('futsal_members_v3', null),
       bookings: load('futsal_bookings_v3', null),
       historyLog: load('futsal_history_v3', null),
-      ledgerAdj: load('futsal_ledger_adj_v3', null)
+      ledgerAdj: load('futsal_ledger_adj_v3', null),
+      dues: load('futsal_dues_v3', null)
     }));
   } catch (e) {}
 }
@@ -1156,6 +1521,7 @@ function applyRemoteTeam(data) {
     if (Array.isArray(data.bookings)) { bookings = data.bookings; writeLocalRaw('futsal_bookings_v3', bookings); }
     if (Array.isArray(data.historyLog)) { historyLog = data.historyLog; writeLocalRaw('futsal_history_v3', historyLog); }
     if (data.ledgerAdj && typeof data.ledgerAdj === 'object') { ledgerAdj = data.ledgerAdj; writeLocalRaw('futsal_ledger_adj_v3', ledgerAdj); }
+    if (data.dues && typeof data.dues === 'object') { dues = normalizeDues(data.dues); writeLocalRaw('futsal_dues_v3', dues); }
     if (typeof data.updatedAt === 'number') lastSyncAt = data.updatedAt;
     renderAll();
     if (typeof ensureTeams === 'function') { try { ensureTeams(); } catch (e) {} }
@@ -2590,32 +2956,86 @@ document.querySelectorAll('#formatSeg button').forEach(b => {
 
 function buildBalancedTeams(count) {
   const pool = members.filter(m => m.status === 'in').slice();
-  // Group by position so each position spreads evenly, highest tier first
-  const posOrder = { FIXO: 0, ALA: 1, PIVO: 2 };
-  pool.sort((a, b) => {
-    if (posOrder[a.pos] !== posOrder[b.pos]) return posOrder[a.pos] - posOrder[b.pos];
-    return (b.tier + Math.random() * 0.35) - (a.tier + Math.random() * 0.35);
-  });
-
   const res = Array.from({ length: count }, () => []);
   const sums = Array(count).fill(0);
+  if (!pool.length) return res;
 
-  pool.forEach(p => {
-    let best = 0;
-    for (let i = 1; i < count; i++) {
-      const samePosBest = res[best].filter(x => x.pos === p.pos).length;
-      const samePosI = res[i].filter(x => x.pos === p.pos).length;
-      if (res[i].length < res[best].length) {
+  // 1) 포지션별로 팀 수(count)의 배수만큼만 먼저 균등 분배 (각 라운드마다 현재 티어 합이 낮은 팀부터 배정)
+  const posList = ['FIXO', 'ALA', 'PIVO'];
+  const leftovers = [];
+  posList.forEach(pos => {
+    const grp = pool.filter(m => m.pos === pos);
+    grp.sort((a, b) => (b.tier + Math.random() * 0.2) - (a.tier + Math.random() * 0.2));
+    const fullRounds = Math.floor(grp.length / count);
+    const usable = fullRounds * count;
+    for (let r = 0; r < fullRounds; r++) {
+      const slice = grp.slice(r * count, (r + 1) * count);
+      // 현재 총 티어가 낮은 팀에 높은 티어 선수를 우선 배정
+      const teamOrder = Array.from({ length: count }, (_, i) => i)
+        .sort((a, b) => (sums[a] - sums[b]) || (res[a].length - res[b].length));
+      slice.forEach((p, idx) => {
+        const ti = teamOrder[idx];
+        res[ti].push(p);
+        sums[ti] += p.tier;
+      });
+    }
+    for (let k = usable; k < grp.length; k++) leftovers.push(grp[k]);
+  });
+
+  // 포지션 목록에 없는 선수가 남아 있으면 나머지 인원으로 취급
+  pool.forEach(m => {
+    if (!posList.includes(m.pos)) leftovers.push(m);
+  });
+
+  // 2) 포지션별로 딱 안 떨어지는 나머지 인원은 티어 우선순위로 배정
+  leftovers.sort((a, b) => (b.tier + Math.random() * 0.2) - (a.tier + Math.random() * 0.2));
+  leftovers.forEach(p => {
+    const minLen = Math.min(...res.map(t => t.length));
+    let best = -1;
+    for (let i = 0; i < count; i++) {
+      if (res[i].length !== minLen) continue;
+      if (best === -1) { best = i; continue; }
+      if (sums[i] < sums[best]) {
         best = i;
-      } else if (res[i].length === res[best].length) {
-        if (samePosI < samePosBest || (samePosI === samePosBest && sums[i] < sums[best])) {
-          best = i;
-        }
+      } else if (sums[i] === sums[best]) {
+        const samePosBest = res[best].filter(x => x.pos === p.pos).length;
+        const samePosI = res[i].filter(x => x.pos === p.pos).length;
+        if (samePosI < samePosBest) best = i;
       }
     }
     res[best].push(p);
     sums[best] += p.tier;
   });
+
+  // 3) 미세 보정: 두 팀 간 평균 티어 차이를 줄이는 1:1 스왑 탐색
+  const avg = t => t.length ? t.reduce((s, x) => s + x.tier, 0) / t.length : 0;
+  const spread = () => {
+    const avgs = res.map(avg);
+    return Math.max(...avgs) - Math.min(...avgs);
+  };
+  for (let step = 0; step < 30; step++) {
+    let improved = false;
+    const curSpread = spread();
+    if (curSpread < 0.05) break;
+    for (let a = 0; a < count && !improved; a++) {
+      for (let b = a + 1; b < count && !improved; b++) {
+        for (let ia = 0; ia < res[a].length && !improved; ia++) {
+          for (let ib = 0; ib < res[b].length && !improved; ib++) {
+            const pa = res[a][ia], pb = res[b][ib];
+            res[a][ia] = pb; res[b][ib] = pa;
+            const nextSpread = spread();
+            if (nextSpread + 1e-9 < curSpread) {
+              improved = true;
+            } else {
+              res[a][ia] = pa; res[b][ib] = pb;
+            }
+          }
+        }
+      }
+    }
+    if (!improved) break;
+  }
+
   return res;
 }
 
@@ -3818,12 +4238,562 @@ document.getElementById('btnApplyOcr').addEventListener('click', () => {
   renderAttendance();
   toast('캡처 반영 완료 (참석 ' + inSet.size + ' · 보류 ' + maybeSet.size + ')');
 });
+// ── 회비내역 (dues) ────────────────────────────────────────────
+// 2026년 시트(회비내역 FC winwin)에서 그대로 옮긴 초기값
+const DUES_SEED_MEMBERS = [
+  { name: '강혁구', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
+  { name: '고겸', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
+  { name: '권영중', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
+  { name: '김동인', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
+  { name: '김정만', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
+  { name: '김주민', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
+  { name: '김진욱', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
+  { name: '김태영', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
+  { name: '노지웅', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
+  { name: '서정일', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
+  { name: '송지현', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
+  { name: '신동호', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
+  { name: '이동준', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
+  { name: '이우재', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
+  { name: '임진권', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
+  { name: '정다니엘', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
+  { name: '주현진', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
+  { name: '채석훈', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
+  { name: '한경복', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
+  { name: '박진', months: ['O', 'O', 'O', 'O', 'O', '', '', '', '', '', '', ''], note: '' },
+  { name: '김영준', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
+  { name: '박성준', months: ['', '', '', '', '', '', '', '', '', '', '', ''], note: '' },
+  { name: '김수진', months: ['', '', '', '', '', '', '', '', '', '', '', ''], note: '11/22 가입' },
+];
+
+const DUES_SEED_ENTRIES = [
+  { date: '2026-01-10', title: '신년회', amount: 625700, type: 'out' },
+  { date: '2026-01-19', title: '음료수', amount: 7150, type: 'out' },
+  { date: '2026-01-21', title: '물36L', amount: 13820, type: 'out' },
+  { date: '2026-01-23', title: '음료수 파에', amount: 10800, type: 'out' },
+  { date: '2026-02-15', title: '음료수', amount: 11200, type: 'out' },
+  { date: '2026-02-24', title: '매칭 구장비', amount: 26000, type: 'out' },
+  { date: '2026-02-26', title: '음료수 파에', amount: 10800, type: 'out' },
+  { date: '2026-03-08', title: '음료수', amount: 10800, type: 'out' },
+  { date: '2026-04-13', title: '음료수 파에', amount: 10640, type: 'out' },
+  { date: '2026-05-06', title: '삼다수 2L*12ea', amount: 9900, type: 'out' },
+  { date: '2026-06-07', title: '축구공(센다)', amount: 58000, type: 'out' },
+  { date: '2026-06-09', title: '삼다수 2L*12ea', amount: 11900, type: 'out' },
+  { date: '2026-06-09', title: '음료수 파에', amount: 10490, type: 'out' },
+  { date: '2026-07-05', title: '뽕따', amount: 21900, type: 'out' },
+  { date: '2026-07-19', title: '종이컵', amount: 6090, type: 'out' },
+  { date: '2026-07-26', title: '음료수', amount: 7970, type: 'out' },
+  { date: '2026-08-02', title: '얼음', amount: 3800, type: 'out' },
+  { date: '2026-08-02', title: '음료수', amount: 3600, type: 'out' },
+  { date: '2026-08-09', title: '얼음', amount: 3800, type: 'out' },
+  { date: '2026-08-09', title: '음료수', amount: 3800, type: 'out' },
+  { date: '2026-08-23', title: '얼음 / 음료', amount: 7400, type: 'out' },
+  { date: '2026-08-30', title: '얼음 / 음료', amount: 7400, type: 'out' },
+  { date: '2026-09-12', title: '음료', amount: 15230, type: 'out' },
+  { date: '2026-09-27', title: '음료', amount: 11300, type: 'out' },
+  { date: '2026-09-27', title: '순대국', amount: 70000, type: 'out' },
+  { date: '2026-09-27', title: '커피', amount: 6000, type: 'out' },
+  { date: '2026-10-25', title: '음료', amount: 4000, type: 'out' },
+  { date: '2026-11-09', title: '음료', amount: 11600, type: 'out' },
+  { date: '2026-11-23', title: '음료', amount: 7900, type: 'out' },
+  { date: '2026-11-29', title: '음료', amount: 3800, type: 'out' },
+];
+
+const DUES_DEFAULT = {
+  year: 2026,
+  monthlyFee: 5000,
+  carryover: 0,
+  bank: '카카오 뱅크',
+  account: '7942-14-11190',
+  feeNote: '* 민규, 대곤, +@ 회비 면제',
+  members: DUES_SEED_MEMBERS.map((m, i) => ({ id: i + 1, name: m.name, months: m.months.slice(), note: m.note })),
+  entries: DUES_SEED_ENTRIES.map((e, i) => ({ id: i + 1, date: e.date, title: e.title, amount: e.amount, type: e.type }))
+};
+
+const DUES_CYCLE = ['', 'O', '면제', '결장'];
+const DUES_MARK = { '': '·', 'O': 'O', '면제': '면', '결장': '결' };
+const DUES_MARK_CLS = { '': 'none', 'O': 'paid', '면제': 'exempt', '결장': 'absent' };
+const DUES_FULL_PAID = ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'];
+const DUES_FULL_NOTE = '완납';
+
+// 1월~12월 전부 납부 처리 + 비고 '완납'
+function duesMarkFullyPaid(mem) {
+  mem.months = DUES_FULL_PAID.slice();
+  mem.note = DUES_FULL_NOTE;
+}
+
+function normalizeDues(d) {
+  const base = JSON.parse(JSON.stringify(DUES_DEFAULT));
+  if (!d || typeof d !== 'object') d = base;
+  if (!Array.isArray(d.members)) d.members = base.members;
+  if (!Array.isArray(d.entries)) d.entries = base.entries;
+
+  d.year = Number(d.year) || 2026;
+  d.monthlyFee = Number(d.monthlyFee);
+  if (!isFinite(d.monthlyFee) || d.monthlyFee < 0) d.monthlyFee = 5000;
+  d.carryover = Number(d.carryover) || 0;
+  d.bank = typeof d.bank === 'string' ? d.bank : base.bank;
+  d.account = typeof d.account === 'string' ? d.account : base.account;
+  d.feeNote = typeof d.feeNote === 'string' ? d.feeNote : base.feeNote;
+
+  d.members = d.members.map((m, i) => {
+    const months = [];
+    for (let k = 0; k < 12; k++) {
+      const v = m && Array.isArray(m.months) ? m.months[k] : '';
+      months.push(v === 'O' || v === '면제' || v === '결장' ? v : '');
+    }
+    return {
+      id: m && m.id ? m.id : Date.now() + i,
+      name: m && m.name ? String(m.name) : '',
+      months: months,
+      note: m && m.note ? String(m.note) : ''
+    };
+  });
+
+  d.entries = d.entries.map((e, i) => ({
+    id: e && e.id ? e.id : Date.now() + i,
+    date: e && e.date ? String(e.date) : '',
+    title: e && e.title ? String(e.title) : '',
+    amount: Math.abs(Number(e && e.amount) || 0),
+    type: e && e.type === 'in' ? 'in' : 'out'
+  }));
+
+  return d;
+}
+
+let dues = normalizeDues(load('futsal_dues_v3', DUES_DEFAULT));
+
+function duesTotals() {
+  const paidByMonth = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  let paid = 0, exempt = 0, absent = 0;
+  dues.members.forEach(m => {
+    m.months.forEach((v, i) => {
+      if (v === 'O') { paid++; paidByMonth[i]++; }
+      else if (v === '면제') exempt++;
+      else if (v === '결장') absent++;
+    });
+  });
+  const inEntries = dues.entries.filter(e => e.type === 'in');
+  const outEntries = dues.entries.filter(e => e.type === 'out');
+  const feeIncome = paid * dues.monthlyFee;
+  const extraIn = inEntries.reduce((s, e) => s + e.amount, 0);
+  const expense = outEntries.reduce((s, e) => s + e.amount, 0);
+  const income = feeIncome + extraIn + dues.carryover;
+  return {
+    paidByMonth: paidByMonth, paid: paid, exempt: exempt, absent: absent,
+    feeIncome: feeIncome, extraIn: extraIn, expense: expense, income: income,
+    inCount: inEntries.length, outCount: outEntries.length,
+    balance: income - expense
+  };
+}
+
+function duesMemberPaid(mem) {
+  return mem.months.filter(v => v === 'O').length;
+}
+
+function duesDateLabel(raw) {
+  const s = String(raw || '');
+  const full = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (full) return String(full[2]).padStart(2, '0') + '.' + String(full[3]).padStart(2, '0');
+  const md = s.match(/^(\d{1,2})[.\-\/](\d{1,2})$/);
+  if (md) return String(md[1]).padStart(2, '0') + '.' + String(md[2]).padStart(2, '0');
+  return s;
+}
+
+function renderDuesStats() {
+  const t = duesTotals();
+  document.getElementById('duesIncome').textContent = fmtWon(t.income);
+  document.getElementById('duesIncomeSub').textContent =
+    '회비 ' + t.paid + '건' + (t.inCount ? ' + 입금 ' + t.inCount + '건' : '');
+  document.getElementById('duesExpense').textContent = fmtWon(t.expense);
+  document.getElementById('duesExpenseSub').textContent = t.outCount + '건';
+  document.getElementById('duesBalance').textContent = fmtWon(t.balance);
+  document.getElementById('duesBalanceWrap').className = 'ds-num ' + (t.balance >= 0 ? 'c-green' : 'c-red');
+  document.getElementById('duesBalanceSub').textContent = t.balance >= 0 ? '흑자' : '적자';
+  document.getElementById('duesBank').textContent = dues.bank;
+  document.getElementById('duesAccount').textContent = dues.account || '계좌 미등록';
+  const noteEl = document.getElementById('duesFeeNote');
+  noteEl.textContent = dues.feeNote || '';
+  noteEl.style.display = dues.feeNote ? 'block' : 'none';
+  document.getElementById('duesFeeMeta').textContent = '월 회비 ' + fmtWon(dues.monthlyFee) + '원';
+  document.getElementById('duesCarryMeta').textContent = '이월금 ' + fmtWon(dues.carryover) + '원';
+  document.getElementById('duesMemberCount').textContent =
+    '총 ' + dues.members.length + '명 · 납부 ' + t.paid + '칸 · 면제 ' + t.exempt + '칸 · 결장 ' + t.absent + '칸';
+}
+
+function renderDuesTable() {
+  const tbl = document.getElementById('duesTable');
+  const wrapEl = tbl.parentNode;
+  const keepLeft = wrapEl && wrapEl.scrollLeft ? wrapEl.scrollLeft : 0;
+  const t = duesTotals();
+  let html = '<thead><tr><th class="sticky-col">이름</th>';
+  for (let m = 1; m <= 12; m++) html += '<th>' + m + '월</th>';
+  html += '<th>비고</th><th>납부</th></tr></thead><tbody>';
+
+  dues.members.forEach(mem => {
+    html += '<tr data-mid="' + mem.id + '">';
+    html += '<td class="sticky-col">' + escHtml(mem.name) + '</td>';
+    mem.months.forEach((v, i) => {
+      html += '<td class="mcell" data-mi="' + i + '"><span class="mk ' + DUES_MARK_CLS[v] + '">' + DUES_MARK[v] + '</span></td>';
+    });
+    html += '<td class="note-cell' + (mem.note ? ' has' : '') + '">' + (mem.note ? escHtml(mem.note) : '메모') + '</td>';
+    html += '<td class="sum-cell mono">' + duesMemberPaid(mem) + '/12</td>';
+    html += '</tr>';
+  });
+
+  html += '</tbody><tfoot><tr><td class="sticky-col">월 납부</td>';
+  for (let m = 0; m < 12; m++) html += '<td class="mono">' + (t.paidByMonth[m] || '-') + '</td>';
+  html += '<td colspan="2" class="mono">총 ' + t.paid + '칸</td></tr></tfoot>';
+  tbl.innerHTML = html;
+  if (keepLeft && wrapEl) wrapEl.scrollLeft = keepLeft;
+}
+
+function renderDuesEntries() {
+  const list = document.getElementById('duesEntryList');
+  const rows = dues.entries.slice().sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+    return b.id - a.id;
+  });
+  if (!rows.length) {
+    list.innerHTML = '<div class="sub" style="padding:8px 0">아직 내역이 없어요. 위의 “+ 내역 추가”로 첫 내역을 넣어 보세요.</div>';
+    return;
+  }
+  list.innerHTML = rows.map(e => {
+    const isIn = e.type === 'in';
+    return '<div class="entry-row">' +
+      '<div class="entry-date mono">' + escHtml(duesDateLabel(e.date)) + '</div>' +
+      '<div class="entry-main">' +
+        '<div class="entry-title">' + escHtml(e.title) + '</div>' +
+        '<div class="entry-sub">' + (isIn ? '입금' : '지출') + ' · ' + escHtml(e.date) + '</div>' +
+      '</div>' +
+      '<div class="entry-amt ' + (isIn ? 'in' : 'out') + ' mono">' + (isIn ? '+' : '−') + fmtWon(e.amount) + '원</div>' +
+      '<button class="entry-del" type="button" data-eid="' + e.id + '">✕</button>' +
+      '</div>';
+  }).join('');
+}
+
+function renderDues() {
+  renderDuesStats();
+  renderDuesTable();
+  renderDuesEntries();
+  renderDuesBulk();
+}
+
+// 두 번 눌러야 지워지는 버튼 (브라우저 확인창 대신)
+function armThen(btn, original, action) {
+  if (btn.dataset.armed === '1') {
+    btn.dataset.armed = '';
+    btn.textContent = original;
+    btn.classList.remove('armed');
+    action();
+    return;
+  }
+  btn.dataset.armed = '1';
+  btn.textContent = '삭제?';
+  btn.classList.add('armed');
+  clearTimeout(btn._armT);
+  btn._armT = setTimeout(() => {
+    if (document.body.contains(btn)) {
+      btn.dataset.armed = '';
+      btn.textContent = original;
+      btn.classList.remove('armed');
+    }
+  }, 3000);
+}
+
+let duesEditId = null;
+
+function closeDuesEditor() {
+  duesEditId = null;
+  const box = document.getElementById('duesEditBox');
+  box.className = '';
+  box.innerHTML = '';
+}
+
+function openDuesEditor(mem) {
+  if (duesEditId === mem.id) { closeDuesEditor(); return; }
+  duesEditId = mem.id;
+  const box = document.getElementById('duesEditBox');
+  box.className = 'dues-edit';
+  box.innerHTML =
+    '<div class="de-head"><span>' + escHtml(mem.name) + ' · 이름·비고 수정</span>' +
+      '<button class="del-btn de-close" type="button" style="padding:2px 6px">닫기</button></div>' +
+    '<div class="de-row">' +
+      '<input class="inp de-name" placeholder="이름" value="' + escHtml(mem.name) + '" />' +
+      '<input class="inp de-note" placeholder="비고 (완납, 11/22 가입 …)" value="' + escHtml(mem.note) + '" />' +
+      '<button class="btn-primary de-save" type="button">저장</button>' +
+      '<button class="del-btn de-del" type="button">삭제</button>' +
+    '</div>' +
+    '<div class="de-quick">' +
+      '<div class="de-quick-text">1월~12월을 모두 납부로 채우고 비고를 “완납”으로 바꿔요</div>' +
+      '<button class="btn-payall de-payall" type="button">✅ 12개월 완납</button>' +
+    '</div>';
+
+  const nameEl = box.querySelector('.de-name');
+  const noteEl = box.querySelector('.de-note');
+  const saveEl = box.querySelector('.de-save');
+  const delEl = box.querySelector('.de-del');
+  const closeEl = box.querySelector('.de-close');
+  const payAllEl = box.querySelector('.de-payall');
+  try { nameEl.focus(); nameEl.select(); } catch (e) {}
+  try { box.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+
+  function apply() {
+    const nm = nameEl.value.trim();
+    if (!nm) { toast('이름을 입력해 주세요'); nameEl.focus(); return; }
+    mem.name = nm;
+    mem.note = noteEl.value.trim();
+    save('futsal_dues_v3', dues);
+    closeDuesEditor();
+    renderDues();
+    toast(nm + ' 정보를 저장했어요');
+  }
+
+  saveEl.addEventListener('click', apply);
+  closeEl.addEventListener('click', closeDuesEditor);
+  payAllEl.addEventListener('click', () => {
+    duesMarkFullyPaid(mem);
+    save('futsal_dues_v3', dues);
+    closeDuesEditor();
+    renderDues();
+    toast(mem.name + ' 12개월 완납 처리했어요');
+  });
+  [nameEl, noteEl].forEach(el => {
+    el.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter') { ev.preventDefault(); apply(); }
+    });
+  });
+  delEl.addEventListener('click', () => {
+    armThen(delEl, '삭제', () => {
+      dues.members = dues.members.filter(x => x.id !== mem.id);
+      save('futsal_dues_v3', dues);
+      closeDuesEditor();
+      renderDues();
+      toast(mem.name + ' 님을 명부에서 삭제했어요');
+    });
+  });
+}
+
+// ── 일괄 완납 (multi-member pay in full) ─────────────────────
+let duesBulkOpen = false;
+let duesBulkSel = {};
+
+function duesBulkCounts() {
+  return {
+    unpaid: dues.members.filter(m => duesMemberPaid(m) < 12).length,
+    sel: dues.members.filter(m => duesBulkSel[m.id]).length
+  };
+}
+
+function renderDuesBulk() {
+  const panel = document.getElementById('duesBulkPanel');
+  if (!duesBulkOpen) { panel.classList.remove('open'); return; }
+  panel.classList.add('open');
+
+  // 미완납자가 위로, 그중 덜 낸 사람부터
+  const sorted = dues.members.slice().sort((a, b) => {
+    const pa = duesMemberPaid(a), pb = duesMemberPaid(b);
+    const ua = pa < 12 ? 0 : 1, ub = pb < 12 ? 0 : 1;
+    if (ua !== ub) return ua - ub;
+    if (ua === 0 && pa !== pb) return pa - pb;
+    return String(a.name).localeCompare(String(b.name), 'ko');
+  });
+
+  const list = document.getElementById('duesBulkList');
+  list.innerHTML = sorted.map(m => {
+    const paid = duesMemberPaid(m);
+    const unpaid = paid < 12;
+    const on = !!duesBulkSel[m.id];
+    return '<label class="bulk-item' + (unpaid ? ' unpaid' : '') + (on ? ' on' : '') + '">' +
+      '<input type="checkbox" data-bid="' + m.id + '"' + (on ? ' checked' : '') + ' />' +
+      '<span class="bulk-name">' + escHtml(m.name) + '</span>' +
+      '<span class="bulk-tag ' + (unpaid ? 'warn' : 'ok') + '">' + (unpaid ? paid + '/12' : '완납') + '</span>' +
+      '</label>';
+  }).join('');
+
+  const c = duesBulkCounts();
+  document.getElementById('duesBulkSummary').textContent =
+    '미완납 ' + c.unpaid + '명 · 선택 ' + c.sel + '명';
+  upsertBulkScrollHint();
+}
+
+// 스크롤이 끝에 닿으면 마지막 줄을 덮는 흐림막을 지운다
+function upsertBulkScrollHint() {
+  const el = document.getElementById('duesBulkList');
+  if (!el) return;
+  const wrap = el.parentElement;
+  if (!wrap) return;
+  const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 6;
+  wrap.classList.toggle('at-end', atEnd);
+}
+
+document.getElementById('duesBulkList').addEventListener('scroll', upsertBulkScrollHint);
+
+document.getElementById('btnToggleDuesBulk').addEventListener('click', () => {
+  duesBulkOpen = !duesBulkOpen;
+  if (duesBulkOpen) closeDuesEditor();
+  else duesBulkSel = {};
+  renderDuesBulk();
+  if (duesBulkOpen) {
+    try { document.getElementById('duesBulkPanel').scrollIntoView({ block: 'nearest' }); } catch (e) {}
+  }
+});
+
+document.getElementById('btnCloseDuesBulk').addEventListener('click', () => {
+  duesBulkOpen = false;
+  duesBulkSel = {};
+  renderDuesBulk();
+});
+
+document.getElementById('btnBulkSelectUnpaid').addEventListener('click', () => {
+  dues.members.forEach(m => { if (duesMemberPaid(m) < 12) duesBulkSel[m.id] = true; });
+  renderDuesBulk();
+});
+
+document.getElementById('btnBulkClear').addEventListener('click', () => {
+  duesBulkSel = {};
+  renderDuesBulk();
+});
+
+document.getElementById('duesBulkList').addEventListener('change', ev => {
+  const cb = ev.target.closest('input[type="checkbox"]');
+  if (!cb) return;
+  if (cb.checked) duesBulkSel[cb.dataset.bid] = true;
+  else delete duesBulkSel[cb.dataset.bid];
+  const item = cb.closest('.bulk-item');
+  if (item) item.classList.toggle('on', cb.checked);
+  const c = duesBulkCounts();
+  document.getElementById('duesBulkSummary').textContent =
+    '미완납 ' + c.unpaid + '명 · 선택 ' + c.sel + '명';
+});
+
+document.getElementById('btnBulkApply').addEventListener('click', () => {
+  const targets = dues.members.filter(m => duesBulkSel[m.id]);
+  if (!targets.length) { toast('완납 처리할 인원을 선택해 주세요'); return; }
+  targets.forEach(duesMarkFullyPaid);
+  save('futsal_dues_v3', dues);
+  duesBulkSel = {};
+  duesBulkOpen = false;
+  closeDuesEditor();
+  renderDues();
+  toast(targets.length + '명 12개월 완납 처리했어요');
+});
+
+document.getElementById('duesTable').addEventListener('click', ev => {
+  const tr = ev.target.closest('tr[data-mid]');
+  if (!tr) return;
+  const mem = dues.members.find(m => String(m.id) === String(tr.dataset.mid));
+  if (!mem) return;
+
+  const cell = ev.target.closest('td.mcell');
+  if (cell) {
+    const i = parseInt(cell.dataset.mi, 10);
+    const cur = mem.months[i] || '';
+    mem.months[i] = DUES_CYCLE[(DUES_CYCLE.indexOf(cur) + 1) % DUES_CYCLE.length];
+    save('futsal_dues_v3', dues);
+    renderDues();
+    return;
+  }
+  if (ev.target.closest('td.note-cell')) openDuesEditor(mem);
+});
+
+document.getElementById('duesEntryList').addEventListener('click', ev => {
+  const btn = ev.target.closest('.entry-del');
+  if (!btn) return;
+  const id = Number(btn.dataset.eid);
+  armThen(btn, '✕', () => {
+    dues.entries = dues.entries.filter(x => x.id !== id);
+    save('futsal_dues_v3', dues);
+    renderDues();
+    toast('내역을 삭제했어요');
+  });
+});
+
+document.getElementById('btnToggleAddDuesMember').addEventListener('click', () => {
+  document.getElementById('addDuesMemberForm').classList.toggle('open');
+});
+
+document.getElementById('btnAddDuesMember').addEventListener('click', () => {
+  const nameEl = document.getElementById('inDuesName');
+  const nm = nameEl.value.trim();
+  if (!nm) { toast('이름을 입력해 주세요'); nameEl.focus(); return; }
+  const note = document.getElementById('inDuesNote').value.trim();
+  dues.members.push({ id: Date.now(), name: nm, months: ['', '', '', '', '', '', '', '', '', '', '', ''], note: note });
+  save('futsal_dues_v3', dues);
+  nameEl.value = '';
+  document.getElementById('inDuesNote').value = '';
+  document.getElementById('addDuesMemberForm').classList.remove('open');
+  renderDues();
+  toast(nm + ' 님을 명부에 추가했어요');
+});
+
+function fillDuesSettings() {
+  document.getElementById('inDuesFee').value = dues.monthlyFee;
+  document.getElementById('inDuesCarry').value = dues.carryover;
+  document.getElementById('inDuesAccount').value = dues.account;
+  document.getElementById('inDuesFeeNote').value = dues.feeNote;
+}
+
+document.getElementById('btnToggleDuesSettings').addEventListener('click', () => {
+  const form = document.getElementById('duesSettingsForm');
+  if (!form.classList.contains('open')) fillDuesSettings();
+  form.classList.toggle('open');
+});
+
+document.getElementById('btnSaveDuesSettings').addEventListener('click', () => {
+  const fee = Math.max(0, Math.round(parseFloat(document.getElementById('inDuesFee').value) || 0));
+  const carry = Math.round(parseFloat(document.getElementById('inDuesCarry').value) || 0);
+  dues.monthlyFee = fee;
+  dues.carryover = carry;
+  dues.account = document.getElementById('inDuesAccount').value.trim();
+  dues.feeNote = document.getElementById('inDuesFeeNote').value.trim();
+  save('futsal_dues_v3', dues);
+  fillDuesSettings();
+  document.getElementById('duesSettingsForm').classList.remove('open');
+  renderDues();
+  toast('회비 설정을 저장했어요');
+});
+
+function duesTodayISO() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+document.getElementById('btnToggleAddDuesEntry').addEventListener('click', () => {
+  const form = document.getElementById('addDuesEntryForm');
+  const dateEl = document.getElementById('inDueDate');
+  if (!dateEl.value) dateEl.value = duesTodayISO();
+  form.classList.toggle('open');
+});
+
+document.getElementById('btnAddDuesEntry').addEventListener('click', () => {
+  const dateEl = document.getElementById('inDueDate');
+  const titleEl = document.getElementById('inDueTitle');
+  const amtEl = document.getElementById('inDueAmount');
+  const typeEl = document.getElementById('inDueType');
+  const date = dateEl.value;
+  const title = titleEl.value.trim();
+  const amount = Math.round(Math.abs(parseFloat(amtEl.value) || 0));
+  if (!date) { toast('날짜를 골라 주세요'); return; }
+  if (!title) { toast('내용을 입력해 주세요'); titleEl.focus(); return; }
+  if (!amount) { toast('금액을 입력해 주세요'); amtEl.focus(); return; }
+  const type = typeEl.value === 'in' ? 'in' : 'out';
+  dues.entries.push({ id: Date.now(), date: date, title: title, amount: amount, type: type });
+  save('futsal_dues_v3', dues);
+  titleEl.value = '';
+  amtEl.value = '';
+  document.getElementById('addDuesEntryForm').classList.remove('open');
+  renderDues();
+  toast((type === 'in' ? '입금' : '지출') + ' ' + fmtWon(amount) + '원을 기록했어요');
+});
+
 function renderAll() {
   renderTeamProfile();
   renderDiffAlert();
   renderAttendance();
   renderBookings();
   renderLedger();
+  renderDues();
 }
 
 renderAll();
