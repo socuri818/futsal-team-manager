@@ -729,6 +729,53 @@
   .dues-edit .btn-primary { padding: 7px 11px; font-size: 12px; }
   .dues-edit .del-btn { padding: 7px 9px; font-size: 12px; color: var(--red); }
 
+  /* 회비내역: 연도 전환 pill 바 */
+  .dues-year-bar {
+    display: flex; gap: 6px; overflow-x: auto; min-width: 0;
+    padding: 2px 2px 9px; margin: 0 -2px; scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .dues-year-bar::-webkit-scrollbar { display: none; }
+  .dues-ychip {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
+    border: 1.5px solid var(--line); background: var(--surface-2);
+    color: var(--muted); font-size: 12.5px; font-weight: 900; font-family: inherit;
+    padding: 6px 12px; border-radius: 999px; white-space: nowrap; cursor: pointer;
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
+  }
+  .dues-ychip:active { transform: scale(0.97); }
+  .dues-ychip.active { background: #0f1712; border-color: #0f1712; color: var(--volt); }
+  @media (prefers-color-scheme: dark) {
+    .dues-ychip.active { background: var(--turf); border-color: var(--turf); color: #07120b; }
+  }
+  .dues-ychip .dyc-cnt {
+    font-size: 10px; font-weight: 900; line-height: 1; padding: 2px 4px;
+    border-radius: 999px; background: var(--line); color: var(--ink);
+    min-width: 14px; text-align: center;
+  }
+  .dues-ychip.active .dyc-cnt { background: var(--volt); color: #12200f; }
+  .dues-ychip.add { border-style: dashed; border-color: var(--turf); color: var(--turf); background: var(--turf-soft); }
+  .dues-year-tools {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; margin: 0 2px 10px;
+  }
+  .dues-year-tools .sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dues-yr-del {
+    flex: 0 0 auto; border: 1.5px solid var(--line); background: var(--surface);
+    color: var(--muted); font-size: 11px; font-weight: 800; font-family: inherit;
+    padding: 5px 9px; border-radius: 8px; cursor: pointer;
+  }
+  .dues-yr-del:active { transform: scale(0.97); }
+  .dues-yr-del.armed { color: var(--red); border-color: var(--red); background: rgba(220, 38, 38, 0.08); }
+  .chk-line {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 12.5px; font-weight: 800; color: var(--ink); padding: 6px 0;
+  }
+  .chk-line input { width: 17px; height: 17px; margin: 0; accent-color: var(--turf); }
+  .carry-hint { flex: 1 1 100%; font-size: 11px; font-weight: 700; color: var(--muted); }
+  .carry-hint b { color: var(--turf); }
+
+
   /* ── 12개월 완납 (pay in full) ── */
   .pill-btn.solid {
     border-color: var(--turf); background: var(--turf); color: #fff;
@@ -1170,6 +1217,26 @@ if ('serviceWorker' in navigator) {
 
   <!-- TAB 5: DUES -->
   <section class="panel" id="panel-dues">
+    <div class="dues-year-bar" id="duesYearBar"></div>
+    <div class="dues-year-tools">
+      <div class="sub" id="duesYearSub"></div>
+      <button class="dues-yr-del" id="btnDeleteDuesYear" type="button">연도 삭제</button>
+    </div>
+    <div class="inline-form" id="duesAddYearForm">
+      <div class="fs-field" style="flex:1 1 84px">
+        <div class="fs-lbl">연도</div>
+        <input class="inp" id="inDuesNewYear" type="number" inputmode="numeric" step="1" min="2000" max="2100" />
+      </div>
+      <div class="fs-field" style="flex:1 1 132px">
+        <div class="fs-lbl">시작 잔액</div>
+        <label class="chk-line" for="inDuesCarryOn"><input type="checkbox" id="inDuesCarryOn" checked />작년 잔액 이월</label>
+      </div>
+      <div class="carry-hint" id="duesCarryHint"></div>
+      <div class="btn-row" style="flex:1 1 100%">
+        <button class="btn-primary" id="btnCreateDuesYear" type="button">새 연도 만들기</button>
+        <button class="del-btn" id="btnCancelDuesYear" type="button">취소</button>
+      </div>
+    </div>
     <div class="dues-stats">
       <div class="dues-stat">
         <div class="ds-lbl">총 납부(수입)</div>
@@ -1234,7 +1301,7 @@ if ('serviceWorker' in navigator) {
     <div class="card">
       <div class="card-head">
         <div>
-          <h2 class="card-title">월별 회비 납부표</h2>
+          <h2 class="card-title" id="duesTableTitle">월별 회비 납부표</h2>
           <div class="sub">칸을 누르면 미납 → 납부 → 면제 → 결장 · 가로로 밀면 12월까지 보여요</div>
         </div>
         <div class="btn-row">
@@ -1285,7 +1352,7 @@ if ('serviceWorker' in navigator) {
     <div class="card">
       <div class="card-head">
         <div>
-          <h2 class="card-title">2026 지출 내역</h2>
+          <h2 class="card-title" id="duesEntryTitle">2026 지출 내역</h2>
           <div class="sub">최근 내역이 맨 위에 보여요</div>
         </div>
         <button class="pill-btn" id="btnToggleAddDuesEntry">+ 내역 추가</button>
@@ -1486,7 +1553,7 @@ function buildTeamPayload() {
     bookings: bookings,
     historyLog: historyLog,
     ledgerAdj: ledgerAdj,
-    dues: dues,
+    dues: duesStore,
     updatedAt: Date.now(),
     updatedBy: SYNC_CLIENT_ID
   };
@@ -1521,7 +1588,12 @@ function applyRemoteTeam(data) {
     if (Array.isArray(data.bookings)) { bookings = data.bookings; writeLocalRaw('futsal_bookings_v3', bookings); }
     if (Array.isArray(data.historyLog)) { historyLog = data.historyLog; writeLocalRaw('futsal_history_v3', historyLog); }
     if (data.ledgerAdj && typeof data.ledgerAdj === 'object') { ledgerAdj = data.ledgerAdj; writeLocalRaw('futsal_ledger_adj_v3', ledgerAdj); }
-    if (data.dues && typeof data.dues === 'object') { dues = normalizeDues(data.dues); writeLocalRaw('futsal_dues_v3', dues); }
+    if (data.dues && typeof data.dues === 'object') {
+      const storeRes = normalizeDuesStore(data.dues);
+      duesStore = storeRes.store;
+      dues = duesStore.years[duesStore.activeYear];
+      writeLocalRaw('futsal_dues_v3', duesStore);
+    }
     if (typeof data.updatedAt === 'number') lastSyncAt = data.updatedAt;
     renderAll();
     if (typeof ensureTeams === 'function') { try { ensureTeams(); } catch (e) {} }
@@ -4299,16 +4371,27 @@ const DUES_SEED_ENTRIES = [
   { date: '2026-11-29', title: '음료', amount: 3800, type: 'out' },
 ];
 
-const DUES_DEFAULT = {
-  year: 2026,
-  monthlyFee: 5000,
-  carryover: 0,
-  bank: '카카오 뱅크',
-  account: '7942-14-11190',
-  feeNote: '* 민규, 대곤, +@ 회비 면제',
-  members: DUES_SEED_MEMBERS.map((m, i) => ({ id: i + 1, name: m.name, months: m.months.slice(), note: m.note })),
-  entries: DUES_SEED_ENTRIES.map((e, i) => ({ id: i + 1, date: e.date, title: e.title, amount: e.amount, type: e.type }))
-};
+/* ── 회비 데이터: 연도별 보관 ─────────────────────────────────
+   futsal_dues_v3 = { activeYear: 2026, years: { 2026: {...}, 2027: {...} } }
+   예전의 한 해짜리 형식({ year, members, entries, ... })은 읽을 때 자동으로 감싸서 옮긴다.
+   이미 저장된 값(월별 칸·완납·내역)은 그대로 살린다. */
+const DUES_SEED_YEAR = 2026;
+
+// 한 해치 기본값 (2026년 시트 기준)
+function duesSeedYear(year) {
+  return {
+    year: Number(year) || DUES_SEED_YEAR,
+    monthlyFee: 5000,
+    carryover: 0,
+    bank: '카카오 뱅크',
+    account: '7942-14-11190',
+    feeNote: '* 민규, 대곤, +@ 회비 면제',
+    members: DUES_SEED_MEMBERS.map((m, i) => ({ id: i + 1, name: m.name, months: m.months.slice(), note: m.note })),
+    entries: DUES_SEED_ENTRIES.map((e, i) => ({ id: i + 1, date: e.date, title: e.title, amount: e.amount, type: e.type }))
+  };
+}
+
+const DUES_DEFAULT = duesSeedYear(DUES_SEED_YEAR);
 
 const DUES_CYCLE = ['', 'O', '면제', '결장'];
 const DUES_MARK = { '': '·', 'O': 'O', '면제': '면', '결장': '결' };
@@ -4322,19 +4405,22 @@ function duesMarkFullyPaid(mem) {
   mem.note = DUES_FULL_NOTE;
 }
 
-function normalizeDues(d) {
-  const base = JSON.parse(JSON.stringify(DUES_DEFAULT));
-  if (!d || typeof d !== 'object') d = base;
-  if (!Array.isArray(d.members)) d.members = base.members;
-  if (!Array.isArray(d.entries)) d.entries = base.entries;
+// 한 해치 데이터 정리 (연도 키 기준)
+function normalizeDuesYear(d, yearKey) {
+  const seedBase = JSON.parse(JSON.stringify(DUES_DEFAULT));
+  const y = Number(yearKey) || Number(d && d.year) || DUES_SEED_YEAR;
+  const isSeedYear = y === DUES_SEED_YEAR;
+  if (!d || typeof d !== 'object') d = {};
+  if (!Array.isArray(d.members)) d.members = isSeedYear ? seedBase.members : [];
+  if (!Array.isArray(d.entries)) d.entries = isSeedYear ? seedBase.entries : [];
 
-  d.year = Number(d.year) || 2026;
+  d.year = y;
   d.monthlyFee = Number(d.monthlyFee);
   if (!isFinite(d.monthlyFee) || d.monthlyFee < 0) d.monthlyFee = 5000;
   d.carryover = Number(d.carryover) || 0;
-  d.bank = typeof d.bank === 'string' ? d.bank : base.bank;
-  d.account = typeof d.account === 'string' ? d.account : base.account;
-  d.feeNote = typeof d.feeNote === 'string' ? d.feeNote : base.feeNote;
+  d.bank = typeof d.bank === 'string' ? d.bank : seedBase.bank;
+  d.account = typeof d.account === 'string' ? d.account : seedBase.account;
+  d.feeNote = typeof d.feeNote === 'string' ? d.feeNote : seedBase.feeNote;
 
   d.members = d.members.map((m, i) => {
     const months = [];
@@ -4361,30 +4447,99 @@ function normalizeDues(d) {
   return d;
 }
 
-let dues = normalizeDues(load('futsal_dues_v3', DUES_DEFAULT));
+// 예전 이름 유지용 (한 해짜리 객체 하나)
+function normalizeDues(d) {
+  return normalizeDuesYear(d, Number(d && d.year) || DUES_SEED_YEAR);
+}
 
-function duesTotals() {
+function duesYearsOf(store) {
+  const src = (store && store.years) || {};
+  return Object.keys(src).map(Number).filter(y => y > 0).sort((a, b) => a - b);
+}
+
+// 저장돼 있는 값(예전 형식 포함)을 { activeYear, years } 형태로 맞춘다
+function normalizeDuesStore(raw) {
+  let migrated = false;
+  const store = { activeYear: 0, years: {} };
+  if (raw && typeof raw === 'object' && raw.years && typeof raw.years === 'object') {
+    Object.keys(raw.years).forEach(k => {
+      const y = Number(k);
+      if (!y) return;
+      store.years[y] = normalizeDuesYear(raw.years[k], y);
+    });
+    store.activeYear = Number(raw.activeYear) || 0;
+  } else if (raw && typeof raw === 'object' && Array.isArray(raw.members)) {
+    // 예전 단일 연도 형식 → 감싸서 옮긴다 (사용자가 고친 값 그대로 보존)
+    const y = Number(raw.year) || DUES_SEED_YEAR;
+    store.years[y] = normalizeDuesYear(raw, y);
+    store.activeYear = y;
+    migrated = true;
+  }
+  const ys = duesYearsOf(store);
+  if (!ys.length) {
+    store.years[DUES_SEED_YEAR] = normalizeDuesYear(duesSeedYear(DUES_SEED_YEAR), DUES_SEED_YEAR);
+    store.activeYear = DUES_SEED_YEAR;
+  } else if (!store.years[store.activeYear]) {
+    store.activeYear = ys[ys.length - 1];
+  }
+  return { store: store, migrated: migrated };
+}
+
+let duesStore = null;
+let dues = null;
+(function initDues() {
+  const res = normalizeDuesStore(load('futsal_dues_v3', null));
+  duesStore = res.store;
+  dues = duesStore.years[duesStore.activeYear];
+  // 예전 형식이었다면 새 형식으로 바꿔 저장해 둔다(다음 로드부터 그대로)
+  if (res.migrated) { try { save('futsal_dues_v3', duesStore); } catch (e) {} }
+})();
+
+// 지금 보고 있는 연도의 회비 데이터를 저장한다
+function persistDues() {
+  if (!duesStore.years[duesStore.activeYear]) return;
+  dues.year = duesStore.activeYear;
+  duesStore.years[duesStore.activeYear] = dues;
+  save('futsal_dues_v3', duesStore);
+}
+
+function duesTotalsFor(d) {
+  const src = d || {};
+  const members = Array.isArray(src.members) ? src.members : [];
+  const entries = Array.isArray(src.entries) ? src.entries : [];
   const paidByMonth = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   let paid = 0, exempt = 0, absent = 0;
-  dues.members.forEach(m => {
-    m.months.forEach((v, i) => {
-      if (v === 'O') { paid++; paidByMonth[i]++; }
+  members.forEach(m => {
+    (m.months || []).forEach((v, i) => {
+      if (v === 'O') { paid++; if (i < 12) paidByMonth[i]++; }
       else if (v === '면제') exempt++;
       else if (v === '결장') absent++;
     });
   });
-  const inEntries = dues.entries.filter(e => e.type === 'in');
-  const outEntries = dues.entries.filter(e => e.type === 'out');
-  const feeIncome = paid * dues.monthlyFee;
-  const extraIn = inEntries.reduce((s, e) => s + e.amount, 0);
-  const expense = outEntries.reduce((s, e) => s + e.amount, 0);
-  const income = feeIncome + extraIn + dues.carryover;
+  const inEntries = entries.filter(e => e.type === 'in');
+  const outEntries = entries.filter(e => e.type === 'out');
+  const feeIncome = paid * (Number(src.monthlyFee) || 0);
+  const extraIn = inEntries.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const expense = outEntries.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const carryover = Number(src.carryover) || 0;
+  const income = feeIncome + extraIn + carryover;
   return {
     paidByMonth: paidByMonth, paid: paid, exempt: exempt, absent: absent,
     feeIncome: feeIncome, extraIn: extraIn, expense: expense, income: income,
+    carryover: carryover,
     inCount: inEntries.length, outCount: outEntries.length,
     balance: income - expense
   };
+}
+
+function duesTotals() {
+  return duesTotalsFor(dues);
+}
+
+// 그 해 마지막 잔액 (다음 해 이월금으로 넘길 값)
+function duesYearBalance(yearData) {
+  if (!yearData) return 0;
+  return duesTotalsFor(yearData).balance;
 }
 
 function duesMemberPaid(mem) {
@@ -4398,6 +4553,166 @@ function duesDateLabel(raw) {
   const md = s.match(/^(\d{1,2})[.\-\/](\d{1,2})$/);
   if (md) return String(md[1]).padStart(2, '0') + '.' + String(md[2]).padStart(2, '0');
   return s;
+}
+
+// ── 연도 전환 (연도 pill 바 · 연도 추가 · 연도 삭제) ──────────
+function switchDuesYear(y) {
+  if (!y || !duesStore.years[y]) return;
+  if (y === duesStore.activeYear) return;
+  duesStore.activeYear = y;
+  dues = duesStore.years[y];
+  closeDuesEditor();
+  duesBulkOpen = false;
+  duesBulkSel = {};
+  closeDuesAddYearForm();
+  persistDues();
+  renderDues();
+}
+
+function duesLatestYear() {
+  const ys = duesYearsOf(duesStore);
+  return ys.length ? ys[ys.length - 1] : DUES_SEED_YEAR;
+}
+
+// 입력한 연도 바로 앞 해(없으면 그보다 앞선 해 중 가장 가까운 해)
+function duesPrevYearFor(y) {
+  const ys = duesYearsOf(duesStore).filter(v => v < y);
+  return ys.length ? ys[ys.length - 1] : null;
+}
+
+function renderDuesYearBar() {
+  const bar = document.getElementById('duesYearBar');
+  if (!bar) return;
+  let html = '';
+  duesYearsOf(duesStore).forEach(y => {
+    const yd = duesStore.years[y] || {};
+    const cnt = Array.isArray(yd.members) ? yd.members.length : 0;
+    const on = y === duesStore.activeYear;
+    html += '<button type="button" class="dues-ychip' + (on ? ' active' : '') + '" data-y="' + y +
+      '" aria-pressed="' + (on ? 'true' : 'false') + '">' + y + '년<span class="dyc-cnt">' + cnt + '명</span></button>';
+  });
+  html += '<button type="button" class="dues-ychip add" id="btnToggleDuesAddYear">＋ 연도 추가</button>';
+  bar.innerHTML = html;
+  bar.querySelectorAll('.dues-ychip[data-y]').forEach(btn => {
+    btn.addEventListener('click', () => switchDuesYear(Number(btn.dataset.y)));
+  });
+  const addBtn = document.getElementById('btnToggleDuesAddYear');
+  if (addBtn) addBtn.addEventListener('click', toggleDuesAddYearForm);
+  const act = bar.querySelector('.dues-ychip.active');
+  if (act && act.getBoundingClientRect) {
+    const br = bar.getBoundingClientRect();
+    const ar = act.getBoundingClientRect();
+    if (ar.left < br.left || ar.right > br.right) bar.scrollLeft += (ar.left - br.left) - 16;
+  }
+}
+
+function renderDuesYearTools() {
+  const ys = duesYearsOf(duesStore);
+  const subEl = document.getElementById('duesYearSub');
+  if (subEl) {
+    subEl.textContent = duesStore.activeYear + '년 회비 · ' + dues.members.length + '명 · 내역 ' + dues.entries.length + '건';
+  }
+  const delEl = document.getElementById('btnDeleteDuesYear');
+  if (delEl) {
+    delEl.style.display = ys.length > 1 ? '' : 'none';
+    if (delEl.dataset.armed !== '1') delEl.textContent = '연도 삭제';
+  }
+  const tableTitle = document.getElementById('duesTableTitle');
+  if (tableTitle) tableTitle.textContent = duesStore.activeYear + ' 월별 회비 납부표';
+  const entryTitle = document.getElementById('duesEntryTitle');
+  if (entryTitle) entryTitle.textContent = duesStore.activeYear + ' 지출 내역';
+}
+
+function closeDuesAddYearForm() {
+  const form = document.getElementById('duesAddYearForm');
+  if (form) form.classList.remove('open');
+}
+
+function updateDuesCarryHint() {
+  const hint = document.getElementById('duesCarryHint');
+  const onEl = document.getElementById('inDuesCarryOn');
+  const yEl = document.getElementById('inDuesNewYear');
+  if (!hint || !onEl || !yEl) return;
+  const on = !!onEl.checked;
+  const typed = Math.round(parseFloat(yEl.value) || 0);
+  const prevY = typed ? duesPrevYearFor(typed) : duesLatestYear();
+  const bal = prevY ? duesYearBalance(duesStore.years[prevY]) : 0;
+  if (!on) { hint.innerHTML = '잔액을 넘기지 않고 <b>0원</b>에서 시작해요'; return; }
+  if (!prevY) { hint.innerHTML = '넘겨받을 작년 자료가 없어 <b>0원</b>에서 시작해요'; return; }
+  hint.innerHTML = '작년(' + prevY + ') 잔액 <b>' + fmtWon(bal) + '원</b>을 이월금으로 넘겨받아요';
+}
+
+function toggleDuesAddYearForm() {
+  const form = document.getElementById('duesAddYearForm');
+  const yEl = document.getElementById('inDuesNewYear');
+  const carryEl = document.getElementById('inDuesCarryOn');
+  if (!form || !yEl) return;
+  if (form.classList.contains('open')) { closeDuesAddYearForm(); return; }
+  yEl.value = duesLatestYear() + 1;
+  if (carryEl) carryEl.checked = true;
+  updateDuesCarryHint();
+  form.classList.add('open');
+  try { yEl.focus(); yEl.select(); } catch (e) {}
+}
+
+function createDuesYear() {
+  const yEl = document.getElementById('inDuesNewYear');
+  const carryEl = document.getElementById('inDuesCarryOn');
+  const y = Math.round(parseFloat(yEl.value) || 0);
+  if (!y || y < 2000 || y > 2100) { toast('연도를 2000~2100 사이로 입력해 주세요'); try { yEl.focus(); } catch (e) {} return; }
+  if (duesStore.years[y]) { toast(y + '년 회비가 이미 있어요'); return; }
+
+  const prevY = duesPrevYearFor(y);
+  const src = prevY ? duesStore.years[prevY] : null;
+  const carryOn = carryEl ? !!carryEl.checked : true;
+  const carry = (carryOn && src) ? duesYearBalance(src) : 0;
+  const base = Date.now();
+  const roster = (src && Array.isArray(src.members)) ? src.members : [];
+  const next = {
+    year: y,
+    monthlyFee: src ? (Number(src.monthlyFee) || 0) : 5000,
+    carryover: carry,
+    bank: src ? src.bank : '카카오 뱅크',
+    account: src ? src.account : '',
+    feeNote: src ? src.feeNote : '',
+    members: roster.map((m, i) => ({
+      id: base + i,
+      name: m && m.name ? String(m.name) : '',
+      months: ['', '', '', '', '', '', '', '', '', '', '', ''],
+      note: ''
+    })),
+    entries: []
+  };
+
+  duesStore.years[y] = normalizeDuesYear(next, y);
+  duesStore.activeYear = y;
+  dues = duesStore.years[y];
+  closeDuesEditor();
+  duesBulkOpen = false;
+  duesBulkSel = {};
+  closeDuesAddYearForm();
+  persistDues();
+  renderDues();
+  toast(y + '년 회비를 만들었어요' + (carry ? ' · 작년 잔액 ' + fmtWon(carry) + '원 이월' : ''));
+}
+
+// 연도 삭제(두 번 눌러 확인). 마지막 한 해는 지울 수 없다.
+function deleteActiveDuesYear(btn) {
+  if (duesYearsOf(duesStore).length <= 1) { toast('연도가 하나뿐이라 지울 수 없어요'); return; }
+  armThen(btn, '연도 삭제', () => {
+    const y = duesStore.activeYear;
+    delete duesStore.years[y];
+    const rest = duesYearsOf(duesStore);
+    duesStore.activeYear = rest[rest.length - 1];
+    dues = duesStore.years[duesStore.activeYear];
+    closeDuesEditor();
+    duesBulkOpen = false;
+    duesBulkSel = {};
+    closeDuesAddYearForm();
+    persistDues();
+    renderDues();
+    toast(y + '년 회비를 지웠어요');
+  });
 }
 
 function renderDuesStats() {
@@ -4473,6 +4788,8 @@ function renderDuesEntries() {
 }
 
 function renderDues() {
+  renderDuesYearBar();
+  renderDuesYearTools();
   renderDuesStats();
   renderDuesTable();
   renderDuesEntries();
@@ -4543,7 +4860,7 @@ function openDuesEditor(mem) {
     if (!nm) { toast('이름을 입력해 주세요'); nameEl.focus(); return; }
     mem.name = nm;
     mem.note = noteEl.value.trim();
-    save('futsal_dues_v3', dues);
+    persistDues();
     closeDuesEditor();
     renderDues();
     toast(nm + ' 정보를 저장했어요');
@@ -4553,7 +4870,7 @@ function openDuesEditor(mem) {
   closeEl.addEventListener('click', closeDuesEditor);
   payAllEl.addEventListener('click', () => {
     duesMarkFullyPaid(mem);
-    save('futsal_dues_v3', dues);
+    persistDues();
     closeDuesEditor();
     renderDues();
     toast(mem.name + ' 12개월 완납 처리했어요');
@@ -4566,7 +4883,7 @@ function openDuesEditor(mem) {
   delEl.addEventListener('click', () => {
     armThen(delEl, '삭제', () => {
       dues.members = dues.members.filter(x => x.id !== mem.id);
-      save('futsal_dues_v3', dues);
+      persistDues();
       closeDuesEditor();
       renderDues();
       toast(mem.name + ' 님을 명부에서 삭제했어요');
@@ -4671,7 +4988,7 @@ document.getElementById('btnBulkApply').addEventListener('click', () => {
   const targets = dues.members.filter(m => duesBulkSel[m.id]);
   if (!targets.length) { toast('완납 처리할 인원을 선택해 주세요'); return; }
   targets.forEach(duesMarkFullyPaid);
-  save('futsal_dues_v3', dues);
+  persistDues();
   duesBulkSel = {};
   duesBulkOpen = false;
   closeDuesEditor();
@@ -4690,7 +5007,7 @@ document.getElementById('duesTable').addEventListener('click', ev => {
     const i = parseInt(cell.dataset.mi, 10);
     const cur = mem.months[i] || '';
     mem.months[i] = DUES_CYCLE[(DUES_CYCLE.indexOf(cur) + 1) % DUES_CYCLE.length];
-    save('futsal_dues_v3', dues);
+    persistDues();
     renderDues();
     return;
   }
@@ -4703,7 +5020,7 @@ document.getElementById('duesEntryList').addEventListener('click', ev => {
   const id = Number(btn.dataset.eid);
   armThen(btn, '✕', () => {
     dues.entries = dues.entries.filter(x => x.id !== id);
-    save('futsal_dues_v3', dues);
+    persistDues();
     renderDues();
     toast('내역을 삭제했어요');
   });
@@ -4719,13 +5036,19 @@ document.getElementById('btnAddDuesMember').addEventListener('click', () => {
   if (!nm) { toast('이름을 입력해 주세요'); nameEl.focus(); return; }
   const note = document.getElementById('inDuesNote').value.trim();
   dues.members.push({ id: Date.now(), name: nm, months: ['', '', '', '', '', '', '', '', '', '', '', ''], note: note });
-  save('futsal_dues_v3', dues);
+  persistDues();
   nameEl.value = '';
   document.getElementById('inDuesNote').value = '';
   document.getElementById('addDuesMemberForm').classList.remove('open');
   renderDues();
   toast(nm + ' 님을 명부에 추가했어요');
 });
+
+document.getElementById('btnCreateDuesYear').addEventListener('click', createDuesYear);
+document.getElementById('btnCancelDuesYear').addEventListener('click', closeDuesAddYearForm);
+document.getElementById('btnDeleteDuesYear').addEventListener('click', function () { deleteActiveDuesYear(this); });
+document.getElementById('inDuesCarryOn').addEventListener('change', updateDuesCarryHint);
+document.getElementById('inDuesNewYear').addEventListener('input', updateDuesCarryHint);
 
 function fillDuesSettings() {
   document.getElementById('inDuesFee').value = dues.monthlyFee;
@@ -4747,7 +5070,7 @@ document.getElementById('btnSaveDuesSettings').addEventListener('click', () => {
   dues.carryover = carry;
   dues.account = document.getElementById('inDuesAccount').value.trim();
   dues.feeNote = document.getElementById('inDuesFeeNote').value.trim();
-  save('futsal_dues_v3', dues);
+  persistDues();
   fillDuesSettings();
   document.getElementById('duesSettingsForm').classList.remove('open');
   renderDues();
@@ -4779,7 +5102,7 @@ document.getElementById('btnAddDuesEntry').addEventListener('click', () => {
   if (!amount) { toast('금액을 입력해 주세요'); amtEl.focus(); return; }
   const type = typeEl.value === 'in' ? 'in' : 'out';
   dues.entries.push({ id: Date.now(), date: date, title: title, amount: amount, type: type });
-  save('futsal_dues_v3', dues);
+  persistDues();
   titleEl.value = '';
   amtEl.value = '';
   document.getElementById('addDuesEntryForm').classList.remove('open');
