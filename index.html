@@ -4584,6 +4584,7 @@ function duesPrevYearFor(y) {
 function renderDuesYearBar() {
   const bar = document.getElementById('duesYearBar');
   if (!bar) return;
+  const keepLeft = bar.scrollLeft || 0;
   let html = '';
   duesYearsOf(duesStore).forEach(y => {
     const yd = duesStore.years[y] || {};
@@ -4599,6 +4600,7 @@ function renderDuesYearBar() {
   });
   const addBtn = document.getElementById('btnToggleDuesAddYear');
   if (addBtn) addBtn.addEventListener('click', toggleDuesAddYearForm);
+  if (keepLeft) bar.scrollLeft = keepLeft;
   const act = bar.querySelector('.dues-ychip.active');
   if (act && act.getBoundingClientRect) {
     const br = bar.getBoundingClientRect();
