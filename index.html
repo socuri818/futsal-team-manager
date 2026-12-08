@@ -4491,8 +4491,9 @@ let dues = null;
   const res = normalizeDuesStore(load('futsal_dues_v3', null));
   duesStore = res.store;
   dues = duesStore.years[duesStore.activeYear];
-  // 예전 형식이었다면 새 형식으로 바꿔 저장해 둔다(다음 로드부터 그대로)
-  if (res.migrated) { try { save('futsal_dues_v3', duesStore); } catch (e) {} }
+  // 예전 형식이었다면 새 형식으로 바꿔 저장해 둔다(다음 로드부터 그대로).
+  // 이 기기에만 조용히 써 두고 서버로는 밀지 않는다(페이지를 처음 열 때 서버 값을 덮어쓰지 않도록)
+  if (res.migrated) { try { localStorage.setItem('futsal_dues_v3', JSON.stringify(duesStore)); } catch (e) {} }
 })();
 
 // 지금 보고 있는 연도의 회비 데이터를 저장한다
