@@ -490,7 +490,7 @@
     border: 1px solid var(--volt);
     border-radius: 999px; font-size: 13px; font-weight: 700;
     opacity: 0; pointer-events: none; transition: all .2s;
-    z-index: 50; white-space: nowrap;
+    z-index: 260; white-space: nowrap;
     box-shadow: 0 8px 20px rgba(0,0,0,0.3);
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -986,6 +986,268 @@
   .acct-team-code { font-size: 10.5px; font-weight: 700; color: var(--muted); }
   .acct-team-badge { font-size: 10px; font-weight: 800; color: var(--turf); flex-shrink: 0; }
   .acct-logout { width: 100%; margin-top: 16px; padding: 10px 14px; color: var(--red); border-color: var(--red); }
+
+  /* ── 메인 로그인 화면 (인증 게이트) ──────────────────────── */
+  body.auth-booting .wrap, body.auth-locked .wrap { display: none !important; }
+  body.auth-booting, body.auth-locked { overflow: hidden; }
+
+  .auth-splash {
+    position: fixed; inset: 0; z-index: 220; display: none;
+    flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+    background:
+      radial-gradient(70% 55% at 50% 6%, rgba(126, 190, 52, 0.28), transparent 72%),
+      radial-gradient(120% 90% at 50% 118%, rgba(22, 62, 32, 0.6), transparent 62%),
+      #0a0e0b;
+    color: #eaf6dd;
+  }
+  body.auth-booting .auth-splash { display: flex; }
+  .as-logo {
+    width: 74px; height: 74px; border-radius: 24px; display: grid; place-items: center; font-size: 34px;
+    background: radial-gradient(circle at 30% 18%, #ddff70, #c8f542 52%, #93cc18);
+    box-shadow: 0 0 0 1px rgba(200, 245, 66, 0.5), 0 18px 44px rgba(130, 200, 25, 0.34);
+    animation: asPop 0.7s cubic-bezier(0.22, 1.3, 0.4, 1) both;
+  }
+  .as-name { font-size: 10.5px; font-weight: 900; letter-spacing: 0.34em; color: #b7cf9f; }
+  .as-bar { width: 132px; height: 3px; border-radius: 99px; background: rgba(200, 245, 66, 0.18); overflow: hidden; }
+  .as-bar i { display: block; height: 100%; width: 42%; border-radius: 99px; background: #c8f542; animation: asBar 1.15s ease-in-out infinite; }
+  @keyframes asPop { from { transform: scale(0.72); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes asBar { 0% { transform: translateX(-110%); } 100% { transform: translateX(340%); } }
+
+  .auth-screen {
+    --au-ink: #f1f8ea;
+    --au-muted: #9cb3a1;
+    --au-card: rgba(14, 22, 16, 0.8);
+    --au-card-line: rgba(200, 245, 66, 0.2);
+    --au-line: rgba(214, 244, 190, 0.14);
+    --au-volt: #c8f542;
+    --au-volt-ink: #10180a;
+    --au-field: rgba(255, 255, 255, 0.055);
+    --au-field-line: rgba(214, 244, 190, 0.18);
+    --au-pitch: #c8f542;
+    --au-err: #ff9a9a;
+    --au-shadow: 0 26px 60px rgba(0, 0, 0, 0.45);
+    position: fixed; inset: 0; z-index: 200; display: none;
+    overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+    background:
+      radial-gradient(120% 68% at 50% -16%, #27472e 0%, rgba(16, 26, 19, 0.25) 54%, transparent 76%),
+      radial-gradient(90% 60% at 50% 116%, #16281b 0%, transparent 62%),
+      linear-gradient(180deg, #0d1410 0%, #0a0f0b 56%, #070a08 100%);
+    color: var(--au-ink);
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+  }
+  body.auth-locked .auth-screen { display: block; }
+  @media (prefers-color-scheme: light) {
+    .auth-screen {
+      --au-ink: #0f1712;
+      --au-muted: #4f6356;
+      --au-card: rgba(255, 255, 255, 0.9);
+      --au-card-line: rgba(21, 128, 61, 0.2);
+      --au-line: rgba(15, 23, 18, 0.12);
+      --au-volt: #a8e02a;
+      --au-volt-ink: #101a0a;
+      --au-field: #f3f8ee;
+      --au-field-line: rgba(15, 23, 18, 0.14);
+      --au-pitch: #1f6b3a;
+      --au-err: #c02626;
+      --au-shadow: 0 22px 50px rgba(20, 46, 28, 0.16);
+      background:
+        radial-gradient(110% 60% at 50% -14%, #d8eec7 0%, rgba(238, 246, 230, 0.4) 58%, transparent 78%),
+        radial-gradient(90% 55% at 50% 118%, #dfeada 0%, transparent 62%),
+        linear-gradient(180deg, #eef5e8 0%, #f4f8ef 52%, #e9f1e2 100%);
+    }
+  }
+
+  .au-stadium { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .au-pitch {
+    position: absolute; left: 50%; top: 50%; width: 134%; height: 134%;
+    transform: translate(-50%, -50%); color: var(--au-pitch); opacity: 0.24;
+  }
+  .au-beam { position: absolute; top: -26%; width: 62%; height: 76%; filter: blur(42px); }
+  .au-beam-l { left: -6%; background: radial-gradient(ellipse at 50% 0%, rgba(200, 245, 66, 0.34), transparent 66%); transform: rotate(-13deg); }
+  .au-beam-r { right: -6%; background: radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.16), rgba(200, 245, 66, 0.1) 40%, transparent 68%); transform: rotate(13deg); }
+  .au-vignette {
+    position: absolute; inset: 0;
+    background: radial-gradient(78% 62% at 50% 40%, transparent 36%, rgba(4, 8, 5, 0.66) 100%);
+  }
+  @media (prefers-color-scheme: light) {
+    .au-pitch { opacity: 0.18; }
+    .au-beam-l { background: radial-gradient(ellipse at 50% 0%, rgba(154, 214, 60, 0.4), transparent 66%); }
+    .au-beam-r { background: radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.75), transparent 68%); }
+    .au-vignette { background: radial-gradient(78% 62% at 50% 40%, transparent 44%, rgba(238, 246, 228, 0.6) 100%); }
+  }
+
+  .au-close {
+    position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 14px; z-index: 4;
+    width: 34px; height: 34px; border-radius: 50%; display: none; place-items: center;
+    background: rgba(255, 255, 255, 0.08); border: 1.5px solid var(--au-line);
+    color: var(--au-ink); font-size: 14px; cursor: pointer; font-family: inherit;
+  }
+  .auth-screen.closable .au-close { display: grid; }
+
+  .au-shell {
+    position: relative; z-index: 2; min-height: 100%; max-width: 432px; margin: 0 auto;
+    display: flex; flex-direction: column; justify-content: center; gap: 16px;
+    padding: calc(20px + env(safe-area-inset-top)) 17px calc(18px + env(safe-area-inset-bottom));
+  }
+
+  .au-hero { display: flex; flex-direction: column; gap: 9px; }
+  .au-brandline { display: flex; align-items: center; gap: 9px; }
+  .au-badge {
+    width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 19px;
+    background: linear-gradient(160deg, rgba(200, 245, 66, 0.24), rgba(200, 245, 66, 0.05));
+    border: 1.5px solid rgba(200, 245, 66, 0.5); box-shadow: 0 0 22px rgba(160, 230, 40, 0.22);
+  }
+  .au-kicker { font-size: 9.5px; font-weight: 900; letter-spacing: 0.3em; color: var(--au-volt); }
+  .au-title {
+    margin: 0; font-size: clamp(23px, 6.2vw, 34px); line-height: 1.2;
+    font-weight: 900; letter-spacing: -0.025em; word-break: keep-all;
+  }
+  .au-title span { display: block; }
+  .au-title-em { color: var(--au-volt); text-shadow: 0 0 24px rgba(200, 245, 66, 0.28); }
+  .au-sub { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--au-muted); font-weight: 700; word-break: keep-all; }
+  .au-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 1px 0 0; padding: 0; list-style: none; }
+  .au-chips li {
+    font-size: 10.5px; font-weight: 800; color: var(--au-muted);
+    border: 1px solid var(--au-line); background: rgba(255, 255, 255, 0.05);
+    padding: 5px 9px; border-radius: 999px; white-space: nowrap;
+  }
+
+  .au-card {
+    background: var(--au-card); border: 1.5px solid var(--au-card-line); border-radius: 22px;
+    padding: 15px 15px 14px;
+    box-shadow: var(--au-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    -webkit-backdrop-filter: blur(16px) saturate(1.15); backdrop-filter: blur(16px) saturate(1.15);
+  }
+
+  .au-tabs {
+    position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px;
+    background: rgba(255, 255, 255, 0.05); border: 1px solid var(--au-line); border-radius: 14px;
+  }
+  .au-tab-ink {
+    position: absolute; top: 4px; left: 4px; width: calc(50% - 6px); height: calc(100% - 8px);
+    border-radius: 10px; background: linear-gradient(180deg, #d7ff5e, #b9ea2f);
+    box-shadow: 0 6px 16px rgba(180, 240, 40, 0.3);
+    transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  .au-tabs[data-mode="signup"] .au-tab-ink { transform: translateX(calc(100% + 4px)); }
+  .au-tab {
+    position: relative; z-index: 1; border: 0; background: transparent; color: var(--au-muted);
+    font-family: inherit; font-size: 12.5px; font-weight: 900; padding: 9px 4px; border-radius: 10px;
+    cursor: pointer; transition: color 0.15s;
+  }
+  .au-tab.active { color: var(--au-volt-ink); }
+
+  .au-form { margin: 0; }
+  .au-field {
+    display: flex; align-items: center; gap: 9px; margin-top: 9px; height: 48px;
+    background: var(--au-field); border: 1.5px solid var(--au-field-line); border-radius: 13px;
+    padding: 0 11px 0 12px; cursor: text;
+    transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+  }
+  .au-field:focus-within {
+    border-color: var(--au-volt); background: rgba(200, 245, 66, 0.07);
+    box-shadow: 0 0 0 3px rgba(200, 245, 66, 0.15);
+  }
+  .au-fico { width: 17px; text-align: center; font-size: 13px; opacity: 0.85; flex-shrink: 0; }
+  .au-field input {
+    flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; outline: none;
+    color: var(--au-ink); font-family: inherit; font-size: 16px; font-weight: 700; letter-spacing: 0.01em;
+  }
+  .au-field input::placeholder { color: var(--au-muted); font-weight: 700; opacity: 0.9; }
+  .au-eye {
+    width: 30px; height: 30px; flex-shrink: 0; border: 0; border-radius: 8px;
+    background: transparent; color: var(--au-muted); cursor: pointer; display: grid; place-items: center;
+    padding: 0; font-family: inherit;
+  }
+  .au-eye svg { width: 19px; height: 19px; }
+  .au-eye .au-eye-slash { opacity: 0; transition: opacity 0.15s; }
+  .au-eye.on { color: var(--au-volt); }
+  .au-eye.on .au-eye-slash { opacity: 1; }
+
+  .au-opts { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+  .au-check {
+    display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none;
+    font-size: 12.5px; font-weight: 800; color: var(--au-muted); position: relative;
+  }
+  .au-check input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .au-box {
+    width: 18px; height: 18px; flex-shrink: 0; border-radius: 6px;
+    border: 1.6px solid var(--au-field-line); background: var(--au-field);
+    display: grid; place-items: center; transition: background 0.15s, border-color 0.15s;
+  }
+  .au-box::after {
+    content: ''; width: 9px; height: 5px; margin-top: -2px;
+    border-left: 2.4px solid var(--au-volt-ink); border-bottom: 2.4px solid var(--au-volt-ink);
+    transform: rotate(-45deg) scale(0); transition: transform 0.15s;
+  }
+  .au-check input:checked + .au-box { background: var(--au-volt); border-color: var(--au-volt); }
+  .au-check input:checked + .au-box::after { transform: rotate(-45deg) scale(1); }
+  .au-check input:focus-visible + .au-box { box-shadow: 0 0 0 3px rgba(200, 245, 66, 0.22); }
+
+  .au-err { min-height: 15px; margin-top: 7px; font-size: 11.5px; font-weight: 800; line-height: 1.35; color: var(--au-err); }
+
+  .au-cta {
+    width: 100%; height: 50px; margin-top: 2px; border: 0; border-radius: 14px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    background: linear-gradient(180deg, #d9ff63 0%, #c8f542 46%, #a8e02a 100%);
+    color: var(--au-volt-ink); font-family: inherit; font-size: 15px; font-weight: 900; letter-spacing: 0.01em;
+    box-shadow: 0 12px 26px rgba(150, 220, 30, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    transition: transform 0.12s, filter 0.15s, box-shadow 0.15s;
+  }
+  .au-cta:hover { filter: brightness(1.04); }
+  .au-cta:active { transform: scale(0.985); }
+  .au-cta[disabled] { opacity: 0.75; cursor: progress; transform: none; }
+  .au-cta-arrow { font-size: 16px; transition: transform 0.2s; }
+  .au-cta:hover .au-cta-arrow { transform: translateX(3px); }
+
+  .au-divider { display: flex; align-items: center; gap: 10px; margin: 12px 0 10px; font-size: 10.5px; font-weight: 800; color: var(--au-muted); }
+  .au-divider::before, .au-divider::after { content: ''; flex: 1; height: 1px; background: var(--au-line); }
+
+  .au-google {
+    width: 100%; height: 47px; border-radius: 13px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    background: #fff; color: #1f2937; border: 1.5px solid rgba(255, 255, 255, 0.55);
+    font-family: inherit; font-size: 13.5px; font-weight: 800;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2); transition: transform 0.12s, filter 0.15s;
+  }
+  .au-google:active { transform: scale(0.985); }
+  .au-google[disabled] { opacity: 0.7; cursor: progress; }
+  .au-g { width: 18px; height: 18px; }
+
+  .au-hint { margin: 9px 1px 0; font-size: 11px; font-weight: 800; color: var(--au-volt); }
+  .au-note { margin: 9px 1px 0; font-size: 10.5px; line-height: 1.5; font-weight: 700; color: var(--au-muted); }
+  .au-foot { text-align: center; font-size: 10.5px; font-weight: 800; color: var(--au-muted); opacity: 0.82; }
+
+  body.auth-locked .au-shell > * { animation: auIn 0.44s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
+  body.auth-locked .au-shell > .au-hero { animation-delay: 0.02s; }
+  body.auth-locked .au-shell > .au-card { animation-delay: 0.08s; }
+  body.auth-locked .au-shell > .au-foot { animation-delay: 0.14s; }
+  @keyframes auIn { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: none; } }
+
+  #authScreen.au-out { opacity: 0; transform: scale(1.012); transition: opacity 0.22s ease, transform 0.22s ease; }
+
+  @media (min-width: 920px) {
+    .au-shell {
+      max-width: 1040px; min-height: 100vh; display: grid;
+      grid-template-columns: minmax(0, 1.12fr) 402px; align-items: center;
+      gap: 52px; padding: 40px 32px;
+    }
+    .au-hero { gap: 13px; }
+    .au-badge { width: 46px; height: 46px; border-radius: 14px; font-size: 23px; }
+    .au-kicker { font-size: 11px; letter-spacing: 0.36em; }
+    .au-title { font-size: 42px; line-height: 1.14; }
+    .au-sub { font-size: 14px; max-width: 430px; }
+    .au-chips { gap: 7px; margin-top: 4px; }
+    .au-chips li { font-size: 11.5px; padding: 6px 11px; }
+    .au-card { padding: 20px 20px 18px; border-radius: 24px; }
+    .au-field { height: 52px; }
+    .au-cta { height: 52px; }
+    .au-google { height: 50px; }
+    .au-foot { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .auth-splash *, body.auth-locked .au-shell > *, #authScreen.au-out { animation: none !important; transition: none !important; }
+  }
 </style>
 <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" crossorigin="anonymous"></script>
 <script>
@@ -1003,7 +1265,130 @@ if ('serviceWorker' in navigator) {
 <!-- Firebase Auth (compat SDK): 계정별 팀 분리 -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 </head>
-<body>
+<body class="auth-booting">
+<!-- ===== 시작 스플래시 (로그인 상태 확인 중) ===== -->
+<div class="auth-splash" id="authSplash" aria-hidden="true">
+  <div class="as-logo">⚽</div>
+  <div class="as-name">FUTSAL TEAM MANAGER</div>
+  <div class="as-bar"><i></i></div>
+</div>
+
+<!-- ===== 메인 로그인 화면 (인증 게이트) ===== -->
+<div class="auth-screen" id="authScreen" role="region" aria-label="풋살팀 매니저 로그인">
+  <div class="au-stadium" aria-hidden="true">
+    <svg class="au-pitch" viewBox="0 0 1200 780" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor">
+      <g stroke-width="2.5" stroke-opacity=".5">
+        <rect x="70" y="70" width="1060" height="640" rx="4" />
+        <line x1="600" y1="70" x2="600" y2="710" />
+        <circle cx="600" cy="390" r="92" />
+        <rect x="70" y="230" width="150" height="320" />
+        <rect x="70" y="318" width="60" height="144" />
+        <rect x="980" y="230" width="150" height="320" />
+        <rect x="1070" y="318" width="60" height="144" />
+        <path d="M220 316a74 74 0 0 1 0 148" />
+        <path d="M980 316a74 74 0 0 0 0 148" />
+        <path d="M70 106A36 36 0 0 0 106 70" />
+        <path d="M1094 70a36 36 0 0 0 36 36" />
+        <path d="M1130 674a36 36 0 0 0-36 36" />
+        <path d="M106 710a36 36 0 0 0-36-36" />
+      </g>
+      <g fill="currentColor" stroke="none" opacity=".5">
+        <circle cx="600" cy="390" r="5" />
+        <circle cx="190" cy="390" r="4" />
+        <circle cx="1010" cy="390" r="4" />
+      </g>
+    </svg>
+    <span class="au-beam au-beam-l"></span>
+    <span class="au-beam au-beam-r"></span>
+    <span class="au-vignette"></span>
+  </div>
+
+  <button class="au-close" id="auClose" type="button" aria-label="닫기">✕</button>
+
+  <div class="au-shell">
+    <div class="au-hero">
+      <div class="au-brandline">
+        <span class="au-badge" aria-hidden="true">⚽</span>
+        <span class="au-kicker">FUTSAL TEAM MANAGER</span>
+      </div>
+      <h1 class="au-title">
+        <span>우리 팀의 경기·출석·회비를</span>
+        <span class="au-title-em">한 화면에, 하나로.</span>
+      </h1>
+      <p class="au-sub">출석체크부터 티어 팀짜기, 구장 예약, 회비 장부까지. 팀 운영에 필요한 모든 걸 한 곳에서.</p>
+      <ul class="au-chips">
+        <li>⚽ 경기 일정</li>
+        <li>✅ 출석 체크</li>
+        <li>👥 팀짜기</li>
+        <li>💰 회비 장부</li>
+      </ul>
+    </div>
+
+    <div class="au-card">
+      <div class="au-tabs" id="auTabs" data-mode="login" role="tablist" aria-label="로그인 또는 회원가입">
+        <span class="au-tab-ink" aria-hidden="true"></span>
+        <button class="au-tab active" type="button" data-au-mode="login" role="tab" aria-selected="true">로그인</button>
+        <button class="au-tab" type="button" data-au-mode="signup" role="tab" aria-selected="false">회원가입</button>
+      </div>
+
+      <form class="au-form" id="auForm" novalidate autocomplete="on">
+        <label class="au-field" for="auEmail">
+          <span class="au-fico" aria-hidden="true">✉</span>
+          <input id="auEmail" type="email" inputmode="email" autocomplete="username" spellcheck="false" autocapitalize="off" placeholder="이메일" aria-label="이메일" />
+        </label>
+        <label class="au-field" for="auPassword">
+          <span class="au-fico" aria-hidden="true">🔒</span>
+          <input id="auPassword" type="password" autocomplete="current-password" placeholder="비밀번호 (6자 이상)" aria-label="비밀번호" />
+          <button class="au-eye" id="auEye" type="button" aria-label="비밀번호 보기" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M1.6 12S5.6 5.4 12 5.4 22.4 12 22.4 12 18.4 18.6 12 18.6 1.6 12 1.6 12Z" />
+              <circle cx="12" cy="12" r="3.1" />
+              <line class="au-eye-slash" x1="4" y1="20" x2="20" y2="4" />
+            </svg>
+          </button>
+        </label>
+
+        <div class="au-opts">
+          <label class="au-check">
+            <input type="checkbox" id="auAuto" checked />
+            <span class="au-box" aria-hidden="true"></span>
+            <span>자동 로그인</span>
+          </label>
+          <label class="au-check">
+            <input type="checkbox" id="auRemember" />
+            <span class="au-box" aria-hidden="true"></span>
+            <span>아이디 저장</span>
+          </label>
+        </div>
+
+        <div class="au-err" id="auErr" role="alert" aria-live="polite"></div>
+
+        <button class="au-cta" id="auSubmit" type="submit">
+          <span class="au-cta-label">로그인</span>
+          <span class="au-cta-arrow" aria-hidden="true">→</span>
+        </button>
+      </form>
+
+      <div class="au-divider"><span>또는</span></div>
+
+      <button class="au-google" id="auGoogle" type="button">
+        <svg class="au-g" viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+        </svg>
+        Google로 계속하기
+      </button>
+
+      <p class="au-hint" id="auHint" hidden>새 계정을 만들면 내 팀 하나가 함께 만들어져요.</p>
+      <p class="au-note">카카오톡·인스타그램 인앱 브라우저에서는 Google 로그인이 막힐 수 있어요. 그럴 땐 이메일로 로그인하거나, 홈 화면에 설치한 앱(Safari·Chrome)에서 열어 주세요.</p>
+    </div>
+
+    <div class="au-foot">계정마다 팀과 기록이 따로 저장돼요 · 팀원은 초대 링크로 함께</div>
+  </div>
+</div>
+
 <div class="wrap">
   <div class="header">
     <div class="brand">
@@ -1498,26 +1883,6 @@ if ('serviceWorker' in navigator) {
     <div style="font-size:26px;line-height:1">⏳</div>
     <div class="acct-title" style="margin-top:8px">계정 확인 중…</div>
     <div class="sub" style="margin-top:4px">내 팀과 기록을 불러오고 있어요</div>
-  </div>
-</div>
-
-<div class="acct-modal" id="acctLoginModal" role="dialog" aria-modal="true" aria-labelledby="acctLoginTitle">
-  <div class="acct-card">
-    <div class="acct-head">
-      <span class="acct-title" id="acctLoginTitle">계정으로 로그인</span>
-      <button class="img-modal-x" id="btnCloseAcctLogin" type="button" aria-label="닫기">✕</button>
-    </div>
-    <div class="acct-tabs">
-      <button class="acct-tab active" type="button" data-acct-mode="login">로그인</button>
-      <button class="acct-tab" type="button" data-acct-mode="signup">회원가입</button>
-    </div>
-    <div class="sub">계정마다 관리하는 팀과 명단·출석부·회비가 서로 섞이지 않고 따로 저장돼요.</div>
-    <input class="inp acct-inp" id="inAcctEmail" type="email" inputmode="email" autocomplete="email" placeholder="이메일" />
-    <input class="inp acct-inp" id="inAcctPassword" type="password" autocomplete="current-password" placeholder="비밀번호 (6자 이상)" />
-    <div class="acct-err" id="acctErr"></div>
-    <button class="btn-primary acct-submit" id="btnAcctSubmit" type="button">로그인</button>
-    <button class="btn-secondary acct-google" id="btnAcctGoogle" type="button">Google 계정으로 로그인</button>
-    <div class="sub acct-hint" id="acctHint">처음이면 위에서 '회원가입'을 골라 새 계정을 만들 수 있어요.</div>
   </div>
 </div>
 
@@ -2059,7 +2424,10 @@ async function onAuthChange(user) {
     currentUser = user;
     closeAcctModals();
     renderAccountUI();
+    authBusyState(true, '내 팀 불러오는 중…');
     await resolveAccountTeam(user);
+    // 자동 로그인 유지 중이거나 방금 로그인했다 → 로그인 화면을 건너뛰고 팀 화면으로
+    if (currentUser) enterApp();
     return;
   }
   currentUser = null;
@@ -2068,16 +2436,26 @@ async function onAuthChange(user) {
   userDocRef = null;
   renderAccountUI();
   showAccountLoading(false);
-  if (signingOut) { signingOut = false; return; } // 로그아웃: 새로 열 때부터 비로그인 상태로 시작
-  // 비로그인: 기존 공유 흐름(?team= 코드 또는 winwin-main) 그대로
-  accountReady = true;
-  teamRoomId = resolveTeamRoomId();
-  const roomIn = document.getElementById('inTeamRoomId');
-  if (roomIn) roomIn.value = teamRoomId;
-  const linkEl = document.getElementById('syncInviteLink');
-  if (linkEl) linkEl.textContent = getInviteUrl();
-  setSyncStatus('connecting');
-  attachTeamSync(teamRoomId);
+  authBusyState(false);
+  signingOut = false;
+  const urlTeam = getUrlTeamParam();
+  if (urlTeam) {
+    // 초대 링크(?team=): 예전처럼 비로그인으로도 그 팀 화면을 연다 (👤 로그인으로 로그인 화면)
+    accountReady = true;
+    teamRoomId = resolveTeamRoomId();
+    const roomIn = document.getElementById('inTeamRoomId');
+    if (roomIn) roomIn.value = teamRoomId;
+    const linkEl = document.getElementById('syncInviteLink');
+    if (linkEl) linkEl.textContent = getInviteUrl();
+    setSyncStatus('connecting');
+    attachTeamSync(teamRoomId);
+    enterApp();
+    return;
+  }
+  // 로그인 게이트: 앱 본문 대신 로그인 화면이 메인
+  accountReady = false;
+  setSyncStatus('offline', '로그인하면 팀 기록을 불러와요');
+  showAuthScreen();
 }
 
 function acctErrorText(err) {
@@ -2152,19 +2530,138 @@ function renderAccountUI() {
   });
 }
 
+/* ── 로그인 화면 · 인증 게이트 ─────────────────────────── */
+const AUTH_EMAIL_KEY = 'futsal_saved_email_v1';
+const AUTH_AUTO_KEY = 'futsal_auto_login_v1';
+const APP_BOOT_AT = Date.now();
+let authScreenBound = false;
+let authBusy = false;
+
+function getUrlTeamParam() {
+  try { return normalizeRoomId(new URLSearchParams(location.search).get('team') || ''); } catch (e) { return ''; }
+}
+function authPrefs() {
+  let auto = true;
+  let email = '';
+  try {
+    const a = localStorage.getItem(AUTH_AUTO_KEY);
+    if (a === '0') auto = false;
+    if (a === '1') auto = true;
+    email = localStorage.getItem(AUTH_EMAIL_KEY) || '';
+  } catch (e) {}
+  return { auto: auto, email: email };
+}
+function saveAutoPref(on) {
+  try { localStorage.setItem(AUTH_AUTO_KEY, on ? '1' : '0'); } catch (e) {}
+}
+function saveEmailPref(email) {
+  try {
+    const v = String(email || '').trim();
+    if (v) localStorage.setItem(AUTH_EMAIL_KEY, v);
+    else localStorage.removeItem(AUTH_EMAIL_KEY);
+  } catch (e) {}
+}
+function authErr(msg) {
+  const el = document.getElementById('auErr');
+  if (el) el.textContent = msg || '';
+}
+function authBusyState(on, label) {
+  authBusy = !!on;
+  const btn = document.getElementById('auSubmit');
+  const lbl = btn && btn.querySelector('.au-cta-label');
+  const google = document.getElementById('auGoogle');
+  if (btn) btn.disabled = !!on;
+  if (google) google.disabled = !!on;
+  if (lbl) lbl.textContent = on ? (label || (acctMode === 'signup' ? '가입 중…' : '로그인 중…')) : (acctMode === 'signup' ? '회원가입' : '로그인');
+}
+function refreshAuthPrefs() {
+  const p = authPrefs();
+  const emailEl = document.getElementById('auEmail');
+  const autoEl = document.getElementById('auAuto');
+  const remEl = document.getElementById('auRemember');
+  if (autoEl) autoEl.checked = p.auto;
+  if (remEl) remEl.checked = !!p.email;
+  if (emailEl && p.email && !emailEl.value) emailEl.value = p.email;
+}
+function showAuthScreen(opts) {
+  opts = opts || {};
+  const el = document.getElementById('authScreen');
+  if (!el) return;
+  bindAuthScreen();
+  const apply = () => {
+    el.classList.toggle('closable', !!opts.closable);
+    el.classList.remove('au-out');
+    document.body.classList.remove('auth-booting');
+    document.body.classList.add('auth-locked');
+    refreshAuthPrefs();
+    if (opts.error) authErr(opts.error);
+    if (!opts.closable && window.matchMedia('(min-width: 920px)').matches) {
+      setTimeout(() => { const e = document.getElementById('auEmail'); if (e) { try { e.focus(); } catch (_) {} } }, 260);
+    }
+  };
+  // 첫 로딩에서 스플래시가 너무 짧게 깜박이지 않도록 최소 시간을 둔다
+  const wait = document.body.classList.contains('auth-booting') ? Math.max(0, 380 - (Date.now() - APP_BOOT_AT)) : 0;
+  if (wait > 0) setTimeout(apply, wait);
+  else apply();
+}
+function closeAuthScreen() {
+  const el = document.getElementById('authScreen');
+  if (!el || !el.classList.contains('closable')) return;
+  el.classList.add('au-out');
+  setTimeout(() => {
+    document.body.classList.remove('auth-locked');
+    el.classList.remove('au-out');
+    authErr('');
+  }, 210);
+}
+function revealApp() {
+  document.body.classList.remove('auth-booting', 'auth-locked');
+  authBusyState(false);
+}
+function enterApp() {
+  const el = document.getElementById('authScreen');
+  if (el && document.body.classList.contains('auth-locked')) el.classList.add('au-out');
+  const wait = Math.max(0, 420 - (Date.now() - APP_BOOT_AT));
+  setTimeout(revealApp, wait);
+}
+function bindAuthScreen() {
+  if (authScreenBound) return;
+  authScreenBound = true;
+  const form = document.getElementById('auForm');
+  const emailEl = document.getElementById('auEmail');
+  const pwEl = document.getElementById('auPassword');
+  const autoEl = document.getElementById('auAuto');
+  const remEl = document.getElementById('auRemember');
+  const eye = document.getElementById('auEye');
+  const closeBtn = document.getElementById('auClose');
+  document.querySelectorAll('.au-tab').forEach(t => t.addEventListener('click', () => setAcctMode(t.dataset.auMode)));
+  if (form) form.addEventListener('submit', doEmailAuth);
+  if (eye) eye.addEventListener('click', () => {
+    if (!pwEl) return;
+    const show = pwEl.type === 'password';
+    pwEl.type = show ? 'text' : 'password';
+    eye.classList.toggle('on', show);
+    eye.setAttribute('aria-pressed', show ? 'true' : 'false');
+    eye.setAttribute('aria-label', show ? '비밀번호 가리기' : '비밀번호 보기');
+    try { pwEl.focus({ preventScroll: true }); } catch (e) {}
+  });
+  if (autoEl) autoEl.addEventListener('change', () => saveAutoPref(autoEl.checked));
+  if (remEl) remEl.addEventListener('change', () => {
+    if (remEl.checked) saveEmailPref(emailEl ? emailEl.value : '');
+    else saveEmailPref('');
+  });
+  if (closeBtn) closeBtn.addEventListener('click', closeAuthScreen);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.body.classList.contains('auth-locked')) closeAuthScreen();
+  });
+}
+
 function openAcctLogin() {
-  const errEl = document.getElementById('acctErr');
-  if (errEl) errEl.textContent = '';
-  const modal = document.getElementById('acctLoginModal');
-  if (modal) modal.classList.add('open');
-  const emailEl = document.getElementById('inAcctEmail');
-  if (emailEl) setTimeout(() => { try { emailEl.focus(); } catch (e) {} }, 60);
+  // 게스트(?team= 링크)로 앱을 보고 있을 때만 닫을 수 있는 로그인 화면으로 연다
+  showAuthScreen({ closable: !!getUrlTeamParam() && !currentUser });
 }
 function closeAcctLogin() {
-  const modal = document.getElementById('acctLoginModal');
-  if (modal) modal.classList.remove('open');
-  const errEl = document.getElementById('acctErr');
-  if (errEl) errEl.textContent = '';
+  closeAuthScreen();
 }
 function openAcctSheet() {
   renderAccountUI();
@@ -2184,33 +2681,47 @@ function closeAcctModals() {
 
 function setAcctMode(mode) {
   acctMode = mode === 'signup' ? 'signup' : 'login';
-  document.querySelectorAll('.acct-tab').forEach(t => t.classList.toggle('active', t.dataset.acctMode === acctMode));
-  const titleEl = document.getElementById('acctLoginTitle');
-  if (titleEl) titleEl.textContent = acctMode === 'signup' ? '새 계정 만들기' : '계정으로 로그인';
-  const btn = document.getElementById('btnAcctSubmit');
-  if (btn) btn.textContent = acctMode === 'signup' ? '회원가입' : '로그인';
-  const hint = document.getElementById('acctHint');
-  if (hint) hint.textContent = acctMode === 'signup'
-    ? "이메일과 비밀번호(6자 이상)만 있으면 돼요. 가입하면 새 팀이 하나 만들어져요."
-    : "처음이면 위에서 '회원가입'을 골라 새 계정을 만들 수 있어요.";
-  const errEl = document.getElementById('acctErr');
-  if (errEl) errEl.textContent = '';
+  const tabs = document.getElementById('auTabs');
+  if (tabs) tabs.dataset.mode = acctMode;
+  document.querySelectorAll('.au-tab').forEach(t => {
+    const on = t.dataset.auMode === acctMode;
+    t.classList.toggle('active', on);
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  const lbl = document.querySelector('#auSubmit .au-cta-label');
+  if (lbl && !authBusy) lbl.textContent = acctMode === 'signup' ? '회원가입' : '로그인';
+  const pwEl = document.getElementById('auPassword');
+  if (pwEl) pwEl.setAttribute('autocomplete', acctMode === 'signup' ? 'new-password' : 'current-password');
+  const hint = document.getElementById('auHint');
+  if (hint) hint.hidden = acctMode !== 'signup';
+  authErr('');
 }
 
-async function doEmailAuth() {
-  const emailEl = document.getElementById('inAcctEmail');
-  const pwEl = document.getElementById('inAcctPassword');
-  const errEl = document.getElementById('acctErr');
-  const btn = document.getElementById('btnAcctSubmit');
+async function doEmailAuth(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  if (authBusy) return;
+  const emailEl = document.getElementById('auEmail');
+  const pwEl = document.getElementById('auPassword');
   const email = (emailEl ? emailEl.value : '').trim();
   const pw = pwEl ? pwEl.value : '';
-  if (errEl) errEl.textContent = '';
-  if (!email) { if (errEl) errEl.textContent = '이메일을 입력해 주세요'; if (emailEl) emailEl.focus(); return; }
-  if (!pw) { if (errEl) errEl.textContent = '비밀번호를 입력해 주세요'; if (pwEl) pwEl.focus(); return; }
-  if (pw.length < 6) { if (errEl) errEl.textContent = '비밀번호는 6자 이상으로 정해 주세요'; if (pwEl) pwEl.focus(); return; }
-  if (!fbAuth) { if (errEl) errEl.textContent = '로그인 기능을 불러오지 못했어요 · 새로고침해 주세요'; return; }
-  const label = btn ? btn.textContent : '';
-  if (btn) { btn.disabled = true; btn.textContent = acctMode === 'signup' ? '가입 중…' : '로그인 중…'; }
+  authErr('');
+  if (!email) { authErr('이메일을 입력해 주세요'); if (emailEl) emailEl.focus(); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { authErr('이메일 형식이 올바르지 않아요'); if (emailEl) emailEl.focus(); return; }
+  if (!pw) { authErr('비밀번호를 입력해 주세요'); if (pwEl) pwEl.focus(); return; }
+  if (pw.length < 6) { authErr('비밀번호는 6자 이상으로 정해 주세요'); if (pwEl) pwEl.focus(); return; }
+  if (!fbAuth) { authErr('로그인 기능을 불러오지 못했어요 · 새로고침해 주세요'); return; }
+  const autoEl = document.getElementById('auAuto');
+  const remEl = document.getElementById('auRemember');
+  const auto = autoEl ? autoEl.checked : true;
+  const remember = remEl ? remEl.checked : false;
+  saveAutoPref(auto);
+  authBusyState(true);
+  // 자동 로그인 ON → 이 기기에 로그인 유지(LOCAL) / OFF → 이 탭을 닫으면 로그아웃(SESSION)
+  try {
+    await fbAuth.setPersistence(auto ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION);
+  } catch (err) {
+    console.warn('[auth] persistence failed', err);
+  }
   try {
     if (acctMode === 'signup') {
       await fbAuth.createUserWithEmailAndPassword(email, pw);
@@ -2219,32 +2730,55 @@ async function doEmailAuth() {
       await fbAuth.signInWithEmailAndPassword(email, pw);
       toast('로그인했어요');
     }
+    saveEmailPref(remember ? email : '');
     if (pwEl) pwEl.value = '';
-    closeAcctLogin();
+    authErr('');
+    // 로그인 성공 → onAuthStateChanged가 이어서 팀 화면으로 넘긴다
   } catch (err) {
-    if (errEl) errEl.textContent = acctErrorText(err);
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = label || (acctMode === 'signup' ? '회원가입' : '로그인'); }
+    authBusyState(false);
+    authErr(acctErrorText(err));
   }
 }
 
 async function doGoogleAuth() {
-  const errEl = document.getElementById('acctErr');
-  if (errEl) errEl.textContent = '';
-  if (!fbAuth) { if (errEl) errEl.textContent = '로그인 기능을 불러오지 못했어요 · 새로고침해 주세요'; return; }
+  if (authBusy) return;
+  authErr('');
+  if (!fbAuth) { authErr('로그인 기능을 불러오지 못했어요 · 새로고침해 주세요'); return; }
+  const autoEl = document.getElementById('auAuto');
+  const auto = autoEl ? autoEl.checked : true;
+  saveAutoPref(auto);
+  let provider = null;
+  try { provider = new firebase.auth.GoogleAuthProvider(); } catch (e) { authErr('Google 로그인을 시작하지 못했어요'); return; }
+  authBusyState(true, 'Google 계정으로 이동 중…');
   try {
-    const provider = new firebase.auth.GoogleAuthProvider();
+    await fbAuth.setPersistence(auto ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION);
+  } catch (e) {}
+  try {
     await fbAuth.signInWithPopup(provider);
-    closeAcctLogin();
+    const u = fbAuth.currentUser;
+    const remEl = document.getElementById('auRemember');
+    if (u && u.email && remEl && remEl.checked) saveEmailPref(u.email);
     toast('Google 계정으로 로그인했어요');
   } catch (err) {
-    console.warn('[account] google popup failed', err);
     const code = (err && err.code) || '';
-    if (code === 'auth/popup-blocked' || code === 'auth/popup-closed-by-user' || code === 'auth/operation-not-supported-in-this-environment' || code === 'auth/cancelled-popup-request') {
-      if (errEl) errEl.textContent = '이 브라우저에서는 Google 로그인 창이 막혀요 · 이메일/비밀번호로 로그인해 주세요';
-    } else {
-      if (errEl) errEl.textContent = acctErrorText(err);
+    console.warn('[auth] google sign-in failed', code, err);
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      authBusyState(false);
+      authErr('Google 로그인 창을 닫았어요 · 다시 시도해 주세요');
+      return;
     }
+    if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+      // 카카오톡 등 인앱 브라우저에서 팝업이 막히면 리다이렉트 방식으로 한 번 더 시도
+      try {
+        authErr('Google 로그인 화면으로 이동합니다…');
+        await fbAuth.signInWithRedirect(provider);
+        return;
+      } catch (e2) {
+        console.warn('[auth] google redirect failed', e2);
+      }
+    }
+    authBusyState(false);
+    authErr(acctErrorText(err));
   }
 }
 
@@ -2303,11 +2837,17 @@ async function doSignOut() {
   closeAcctSheet();
   signingOut = true;
   detachTeamSync();
+  // 바로 로그인 화면으로 돌아가고 본문을 숨긴다
+  authErr('');
+  setAcctMode('login');
+  refreshAuthPrefs();
+  document.body.classList.add('auth-locked');
+  authBusyState(false);
   try { if (fbAuth) await fbAuth.signOut(); } catch (e) {}
   clearLocalTeamData();
   resetInMemoryTeamData();
   try { localStorage.removeItem(SYNC_ROOM_KEY); } catch (e) {}
-  location.href = location.pathname;
+  location.replace(location.pathname);
 }
 
 // 팀 이름을 바꾸면 내 계정의 팀 목록에도 같이 반영한다
@@ -2323,19 +2863,8 @@ function bindAccountUI() {
   acctBound = true;
   const chip = document.getElementById('acctChip');
   if (chip) chip.addEventListener('click', () => { if (currentUser) openAcctSheet(); else openAcctLogin(); });
-  const closeLogin = document.getElementById('btnCloseAcctLogin');
-  if (closeLogin) closeLogin.addEventListener('click', closeAcctLogin);
   const closeSheet = document.getElementById('btnCloseAcctSheet');
   if (closeSheet) closeSheet.addEventListener('click', closeAcctSheet);
-  document.querySelectorAll('.acct-tab').forEach(t => t.addEventListener('click', () => setAcctMode(t.dataset.acctMode)));
-  const submit = document.getElementById('btnAcctSubmit');
-  if (submit) submit.addEventListener('click', doEmailAuth);
-  const google = document.getElementById('btnAcctGoogle');
-  if (google) google.addEventListener('click', doGoogleAuth);
-  const pw = document.getElementById('inAcctPassword');
-  if (pw) pw.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doEmailAuth(); } });
-  const email = document.getElementById('inAcctEmail');
-  if (email) email.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const p = document.getElementById('inAcctPassword'); if (p) p.focus(); } });
   const newTeam = document.getElementById('btnAcctNewTeam');
   if (newTeam) newTeam.addEventListener('click', createTeam);
   const linkBtn = document.getElementById('btnAcctLink');
@@ -2344,21 +2873,19 @@ function bindAccountUI() {
   if (linkInput) linkInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); linkTeam(); } });
   const logout = document.getElementById('btnAcctLogout');
   if (logout) logout.addEventListener('click', doSignOut);
-  ['acctLoginModal', 'acctSheet'].forEach(id => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.addEventListener('click', e => { if (e.target && e.target.id === id) el.classList.remove('open'); });
-  });
+  const sheet = document.getElementById('acctSheet');
+  if (sheet) sheet.addEventListener('click', e => { if (e.target && e.target.id === 'acctSheet') sheet.classList.remove('open'); });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
-    closeAcctLogin();
     closeAcctSheet();
+    closeAuthScreen();
   });
 }
 
 function initAccount() {
   const ok = initFirebaseCore();
   bindAccountUI();
+  bindAuthScreen();
   initTeamSyncUI();
   renderAccountUI();
   if (!ok || !fbAuth) {
@@ -2366,16 +2893,24 @@ function initAccount() {
     accountReady = true;
     setSyncStatus('connecting');
     attachTeamSync(teamRoomId);
+    enterApp();
     return;
   }
   showAccountLoading(true);
   setSyncStatus('connecting', '계정 확인 중…');
+  // 응답이 너무 늦으면 스플래시에 머물지 않고 로그인 화면을 보여 준다
+  setTimeout(() => {
+    if (document.body.classList.contains('auth-booting')) {
+      showAuthScreen({ error: '로그인 상태를 확인하지 못했어요 · 다시 시도해 주세요' });
+    }
+  }, 10000);
   fbAuth.onAuthStateChanged(user => {
     onAuthChange(user).catch(err => {
       console.warn('[account] auth change failed', err);
       showAccountLoading(false);
       accountReady = true;
       attachTeamSync(teamRoomId);
+      enterApp();
     });
   }, err => {
     console.warn('[account] auth state error', err);
@@ -2383,6 +2918,7 @@ function initAccount() {
     accountReady = true;
     setSyncStatus('offline', '로그인 상태를 확인하지 못했어요 · 이 기기에만 저장돼요');
     attachTeamSync(teamRoomId);
+    enterApp();
   });
 }
 
