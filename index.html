@@ -929,6 +929,63 @@
   .entry-edit .btn-row { gap: 6px; }
   .entry-edit .btn-primary { padding: 8px 13px; font-size: 12.5px; }
   .entry-edit .del-btn { padding: 8px 10px; font-size: 12px; }
+
+  /* ── 계정 (Firebase Auth) ─────────────────────────────── */
+  .header-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .acct-chip {
+    border: 1.5px solid var(--line); background: var(--surface);
+    color: var(--muted); font-size: 10.5px; font-weight: 800;
+    padding: 6px 10px; border-radius: 999px; cursor: pointer;
+    flex-shrink: 0; white-space: nowrap; font-family: inherit;
+    max-width: 128px; overflow: hidden; text-overflow: ellipsis;
+  }
+  .acct-chip:active { transform: scale(0.97); }
+  .acct-chip[data-state="in"] { color: var(--turf); border-color: var(--turf); background: var(--turf-soft); }
+  .acct-modal {
+    position: fixed; inset: 0; z-index: 120; display: none;
+    align-items: center; justify-content: center;
+    background: rgba(5, 10, 7, 0.58); padding: 14px;
+  }
+  .acct-modal.open { display: flex; }
+  .acct-card {
+    width: 100%; max-width: 400px; max-height: 88vh; overflow: auto;
+    background: var(--surface); border-radius: 18px;
+    border: 1.5px solid var(--line); padding: 16px;
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.28);
+  }
+  .acct-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .acct-title { font-family: "Do Hyeon", Pretendard, sans-serif; font-size: 19px; }
+  .acct-tabs { display: flex; gap: 6px; background: var(--surface-2); border-radius: 12px; padding: 4px; margin-bottom: 12px; }
+  .acct-tab {
+    flex: 1; border: 0; background: transparent; color: var(--muted);
+    font-family: inherit; font-size: 12.5px; font-weight: 800;
+    padding: 8px 6px; border-radius: 9px; cursor: pointer;
+  }
+  .acct-tab.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
+  .acct-inp { width: 100%; margin-top: 8px; }
+  .acct-err { min-height: 16px; margin-top: 8px; font-size: 11.5px; font-weight: 800; color: var(--red); }
+  .acct-submit { width: 100%; margin-top: 4px; padding: 11px 14px; font-size: 13.5px; }
+  .acct-google { width: 100%; margin-top: 8px; padding: 11px 14px; font-size: 13px; }
+  .acct-hint { margin-top: 8px; }
+  .acct-who { display: flex; align-items: center; gap: 10px; padding: 10px; background: var(--surface-2); border-radius: 12px; }
+  .acct-avatar {
+    width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--turf-soft); color: var(--turf); font-size: 18px; flex-shrink: 0;
+  }
+  .acct-email { font-size: 13px; font-weight: 800; word-break: break-all; }
+  .acct-section-title { margin: 14px 0 6px; font-size: 11px; font-weight: 800; color: var(--muted); letter-spacing: 0.02em; }
+  .acct-team-list { display: flex; flex-direction: column; gap: 6px; }
+  .acct-team {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    border: 1.5px solid var(--line); background: var(--surface);
+    border-radius: 12px; padding: 9px 11px; font-family: inherit;
+    text-align: left; cursor: pointer; color: var(--ink); width: 100%;
+  }
+  .acct-team.active { border-color: var(--turf); background: var(--turf-soft); }
+  .acct-team-name { font-size: 13px; font-weight: 800; }
+  .acct-team-code { font-size: 10.5px; font-weight: 700; color: var(--muted); }
+  .acct-team-badge { font-size: 10px; font-weight: 800; color: var(--turf); flex-shrink: 0; }
+  .acct-logout { width: 100%; margin-top: 16px; padding: 10px 14px; color: var(--red); border-color: var(--red); }
 </style>
 <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" crossorigin="anonymous"></script>
 <script>
@@ -943,6 +1000,8 @@ if ('serviceWorker' in navigator) {
 <!-- Firebase (compat SDK): 팀 데이터 실시간 동기화 -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<!-- Firebase Auth (compat SDK): 계정별 팀 분리 -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -954,7 +1013,10 @@ if ('serviceWorker' in navigator) {
         <div class="sub" id="teamSubText">팀명을 등록하면 맞춤 엠블럼이 생성돼요</div>
       </div>
     </div>
-    <button class="sync-chip" id="syncChip" type="button" title="팀 공유 코드 · 실시간 동기화 상태">⚪ 연결 중</button>
+    <div class="header-right">
+      <button class="sync-chip" id="syncChip" type="button" title="팀 공유 코드 · 실시간 동기화 상태">⚪ 연결 중</button>
+      <button class="acct-chip" id="acctChip" type="button" title="로그인 · 계정별로 팀을 따로 관리">👤 로그인</button>
+    </div>
   </div>
 
   <div class="team-setup" id="teamSetupCard">
@@ -1431,6 +1493,63 @@ if ('serviceWorker' in navigator) {
 
 <div class="toast" id="toast"></div>
 
+<div class="acct-modal" id="acctLoading" role="status" aria-live="polite">
+  <div class="acct-card" style="max-width:280px;text-align:center">
+    <div style="font-size:26px;line-height:1">⏳</div>
+    <div class="acct-title" style="margin-top:8px">계정 확인 중…</div>
+    <div class="sub" style="margin-top:4px">내 팀과 기록을 불러오고 있어요</div>
+  </div>
+</div>
+
+<div class="acct-modal" id="acctLoginModal" role="dialog" aria-modal="true" aria-labelledby="acctLoginTitle">
+  <div class="acct-card">
+    <div class="acct-head">
+      <span class="acct-title" id="acctLoginTitle">계정으로 로그인</span>
+      <button class="img-modal-x" id="btnCloseAcctLogin" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="acct-tabs">
+      <button class="acct-tab active" type="button" data-acct-mode="login">로그인</button>
+      <button class="acct-tab" type="button" data-acct-mode="signup">회원가입</button>
+    </div>
+    <div class="sub">계정마다 관리하는 팀과 명단·출석부·회비가 서로 섞이지 않고 따로 저장돼요.</div>
+    <input class="inp acct-inp" id="inAcctEmail" type="email" inputmode="email" autocomplete="email" placeholder="이메일" />
+    <input class="inp acct-inp" id="inAcctPassword" type="password" autocomplete="current-password" placeholder="비밀번호 (6자 이상)" />
+    <div class="acct-err" id="acctErr"></div>
+    <button class="btn-primary acct-submit" id="btnAcctSubmit" type="button">로그인</button>
+    <button class="btn-secondary acct-google" id="btnAcctGoogle" type="button">Google 계정으로 로그인</button>
+    <div class="sub acct-hint" id="acctHint">처음이면 위에서 '회원가입'을 골라 새 계정을 만들 수 있어요.</div>
+  </div>
+</div>
+
+<div class="acct-modal" id="acctSheet" role="dialog" aria-modal="true" aria-labelledby="acctSheetTitle">
+  <div class="acct-card">
+    <div class="acct-head">
+      <span class="acct-title" id="acctSheetTitle">내 계정</span>
+      <button class="img-modal-x" id="btnCloseAcctSheet" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="acct-who">
+      <span class="acct-avatar">👤</span>
+      <div style="min-width:0">
+        <div class="acct-email" id="acctEmailText">-</div>
+        <div class="sub" id="acctTeamCount"></div>
+      </div>
+    </div>
+    <div class="acct-section-title">내 팀</div>
+    <div class="acct-team-list" id="acctTeamList"></div>
+    <div class="btn-row" style="margin-top:8px">
+      <button class="btn-secondary" id="btnAcctNewTeam" type="button" style="flex:1">➕ 새 팀 만들기</button>
+    </div>
+    <div class="acct-section-title">기존 팀 코드 연결</div>
+    <div class="team-setup-row">
+      <input class="inp" id="inAcctLinkCode" placeholder="예: winwin-main" maxlength="40" />
+      <button class="btn-secondary" id="btnAcctLink" type="button">연결</button>
+    </div>
+    <div class="sub">이미 쓰던 팀 공유 코드를 넣으면 내 계정의 팀 목록에 추가되고, 그 팀 기록을 함께 봐요.</div>
+    <button class="btn-secondary acct-logout" id="btnAcctLogout" type="button">로그아웃</button>
+    <div class="sub" style="margin-top:6px">로그아웃하면 이 기기에 남은 계정 기록을 지우고 처음 화면으로 돌아가요.</div>
+  </div>
+</div>
+
 <div class="img-modal" id="imgShareModal" role="dialog" aria-modal="true" aria-labelledby="imgShareTitle">
   <div class="img-modal-card">
     <div class="img-modal-head">
@@ -1573,6 +1692,7 @@ let teamDocUnsub = null;
 let suppressSyncPush = false;
 let syncPushTimer = null;
 let lastSyncAt = 0;
+let teamSnapshotReady = false;
 
 const SYNC_STATES = {
   connecting: { chip: '🔄 연결 중', dot: '🔄', text: '서버에 연결 중…' },
@@ -1635,7 +1755,8 @@ function applyRemoteTeam(data) {
   if (!data) return;
   suppressSyncPush = true;
   try {
-    backupLocalOnce();
+    // 로그인 계정에서는 기기 백업을 건드리지 않는다(계정 간 데이터 섞임 방지)
+    if (!currentUser) backupLocalOnce();
     if (data.profile) { teamProfile = data.profile; writeLocalRaw('futsal_team_profile_v3', teamProfile); }
     if (data.match) { match = data.match; writeLocalRaw('futsal_match_v3', match); }
     if (Array.isArray(data.members)) { members = normalizeMembers(data.members); writeLocalRaw('futsal_members_v3', members); }
@@ -1656,7 +1777,9 @@ function applyRemoteTeam(data) {
   }
 }
 function pushTeamState() {
-  if (!teamDocRef || suppressSyncPush) return;
+  if (!teamDocRef || suppressSyncPush || !accountReady) return;
+  // 로그인 계정: 팀 문서를 처음 받기 전에는 빈 값으로 덮어쓰지 않는다
+  if (currentUser && !teamSnapshotReady) return;
   const payload = buildTeamPayload();
   setSyncStatus('syncing');
   teamDocRef.set(payload).then(() => {
@@ -1668,16 +1791,22 @@ function pushTeamState() {
   });
 }
 function scheduleSyncPush() {
-  if (!teamDocRef || suppressSyncPush) return;
+  if (!teamDocRef || suppressSyncPush || !accountReady) return;
+  if (currentUser && !teamSnapshotReady) return;
   clearTimeout(syncPushTimer);
   syncPushTimer = setTimeout(pushTeamState, 300);
 }
 function seedTeamDoc() {
   if (!teamDocRef) return;
+  if (!accountReady) return;
   setSyncStatus('syncing', '서버에 팀 데이터를 처음 올리는 중…');
-  const payload = buildTeamPayload();
+  // 로그인 계정의 새 팀은 이 기기에 남은 값을 올리지 않고 빈 팀으로 시작한다(계정 간 섞임 방지)
+  const payload = currentUser
+    ? emptyTeamPayload((teamProfile && teamProfile.name) || '')
+    : buildTeamPayload();
   teamDocRef.set(payload).then(() => {
     lastSyncAt = payload.updatedAt;
+    teamSnapshotReady = true;
     setSyncStatus('synced');
     toast('팀 데이터를 서버에 처음 올렸어요');
   }).catch(err => {
@@ -1689,10 +1818,12 @@ function attachTeamSync(roomId) {
   if (!fbDb) return;
   if (teamDocUnsub) { try { teamDocUnsub(); } catch (e) {} teamDocUnsub = null; }
   teamDocRef = fbDb.collection('teams').doc(roomId);
+  teamSnapshotReady = false;
   teamDocUnsub = teamDocRef.onSnapshot({ includeMetadataChanges: true }, snap => {
     if (snap.metadata && snap.metadata.hasPendingWrites) return; // 내가 방금 쓴 값의 로컬 에코
     if (!snap.exists) { seedTeamDoc(); return; }
     const data = snap.data() || {};
+    teamSnapshotReady = true;
     if (data.updatedBy === SYNC_CLIENT_ID && !(snap.metadata && snap.metadata.fromCache)) {
       lastSyncAt = data.updatedAt || lastSyncAt;
       setSyncStatus('synced');
@@ -1705,7 +1836,7 @@ function attachTeamSync(roomId) {
     setSyncStatus('error', '실시간 동기화 오류: ' + ((err && err.code) || '알 수 없음'));
   });
 }
-function initFirebaseSync() {
+function initTeamSyncUI() {
   const chip = document.getElementById('syncChip');
   if (chip) chip.addEventListener('click', () => {
     document.getElementById('teamSetupCard').classList.add('open');
@@ -1748,24 +1879,523 @@ function initFirebaseSync() {
     });
   });
 
+}
+
+function initFirebaseCore() {
   if (typeof firebase === 'undefined' || !firebase.initializeApp || !firebase.firestore) {
     setSyncStatus('offline', 'Firebase SDK를 불러오지 못했어요 · 이 기기에만 저장돼요');
-    return;
+    return false;
   }
   try {
-    firebase.initializeApp(FIREBASE_CONFIG);
+    if (!firebase.apps || !firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
     fbDb = firebase.firestore();
     try {
       fbDb.enablePersistence({ synchronizeTabs: true }).catch(() => {});
     } catch (e) {}
-    setSyncStatus('connecting');
-    attachTeamSync(teamRoomId);
+    if (firebase.auth) { try { fbAuth = firebase.auth(); } catch (e) { fbAuth = null; } }
+    return true;
   } catch (err) {
     console.warn('[sync] init failed', err);
     setSyncStatus('error', '동기화를 시작하지 못했어요: ' + ((err && err.message) || '알 수 없음'));
+    return false;
   }
 }
-initFirebaseSync();
+
+/* ============================================================
+   계정 관리 (Firebase Auth)
+   - 계정 하나가 자기 팀 목록과 마지막 팀을 users/{uid}에 둔다
+   - 팀 기록은 teams/{teamId} 문서 하나 (기존 ?team= 공유 코드와 같은 방식)
+   - 계정·팀을 바꿀 때는 이 기기의 팀 데이터(localStorage)를 비우고
+     새 팀 문서에서 받은 값만 쓴다 → A 계정 데이터가 B 계정에 섞이지 않는다
+   ============================================================ */
+let fbAuth = null;
+let currentUser = null;
+let userDocRef = null;
+let myTeams = [];
+let activeTeamId = '';
+let accountReady = false;
+let signingOut = false;
+let acctMode = 'login';
+let acctBound = false;
+
+// 새 팀·새 계정의 빈 회비 그릇(기존 팀의 실제 명단·내역이 따라가지 않도록)
+function emptyDuesStore() {
+  const y = new Date().getFullYear();
+  return { activeYear: y, years: { [y]: { year: y, monthlyFee: 0, carryover: 0, bank: '', account: '', feeNote: '', members: [], entries: [] } } };
+}
+
+// 새 팀의 빈 상태(명단·회비·내역이 다른 팀에서 넘어오지 않는다)
+function emptyTeamPayload(name) {
+  return {
+    profile: { name: name || '' },
+    match: { bookingId: null, date: '', place: '', fee: 0 },
+    members: [],
+    bookings: [],
+    historyLog: [],
+    ledgerAdj: {},
+    dues: emptyDuesStore(),
+    updatedAt: Date.now(),
+    updatedBy: SYNC_CLIENT_ID
+  };
+}
+
+function clearLocalTeamData() {
+  try {
+    SYNCED_KEYS.forEach(k => localStorage.removeItem(k));
+    localStorage.removeItem('futsal_diff_alert_v3');
+    localStorage.removeItem('futsal_pre_sync_backup_v3');
+  } catch (e) {}
+}
+
+function resetInMemoryTeamData() {
+  teamProfile = { name: '' };
+  match = { bookingId: null, date: '', place: '', fee: 0 };
+  members = [];
+  bookings = [];
+  historyLog = [];
+  ledgerAdj = {};
+  diffAlert = null;
+  const res = normalizeDuesStore(emptyDuesStore());
+  duesStore = res.store;
+  dues = duesStore.years[duesStore.activeYear];
+}
+
+function detachTeamSync() {
+  clearTimeout(syncPushTimer);
+  syncPushTimer = null;
+  if (teamDocUnsub) { try { teamDocUnsub(); } catch (e) {} teamDocUnsub = null; }
+  teamDocRef = null;
+}
+
+function newTeamId(uid) {
+  return ('team-' + String(uid || 'user').slice(0, 6) + '-' + Math.random().toString(36).slice(2, 6)).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+}
+
+function goToTeam(teamId) {
+  clearLocalTeamData();
+  try { localStorage.setItem(SYNC_ROOM_KEY, teamId); } catch (e) {}
+  location.href = location.pathname + '?team=' + encodeURIComponent(teamId);
+}
+
+function showAccountLoading(on) {
+  const el = document.getElementById('acctLoading');
+  if (el) el.classList.toggle('open', !!on);
+}
+
+async function saveUserDoc(patch) {
+  if (!userDocRef) return;
+  try {
+    await userDocRef.set(patch, { merge: true });
+  } catch (err) {
+    console.warn('[account] user doc save failed', err);
+  }
+}
+
+// 로그인한 계정의 팀을 정하고, 이 기기의 팀 데이터를 비운 뒤 그 팀 문서에 연결한다
+async function resolveAccountTeam(user) {
+  showAccountLoading(true);
+  setSyncStatus('connecting', '계정 정보를 불러오는 중…');
+  try {
+    userDocRef = fbDb.collection('users').doc(user.uid);
+    const snap = await userDocRef.get();
+    let doc = snap.exists ? (snap.data() || {}) : null;
+    let urlTeam = '';
+    try { urlTeam = normalizeRoomId(new URLSearchParams(location.search).get('team') || ''); } catch (e) {}
+
+    if (!doc) {
+      // 새 계정: 깨끗한 새 팀 하나를 만들어 그 팀으로 시작한다(winwin-main 등 기존 팀은 건드리지 않는다)
+      const teamId = newTeamId(user.uid);
+      await fbDb.collection('teams').doc(teamId).set(emptyTeamPayload(''));
+      doc = { teams: [{ id: teamId, name: '내 팀' }], activeTeamId: teamId, email: user.email || '', createdAt: Date.now() };
+      await userDocRef.set(doc);
+      toast('새 계정이에요 · 새 팀으로 시작합니다');
+    }
+
+    myTeams = (Array.isArray(doc.teams) ? doc.teams : [])
+      .filter(t => t && t.id)
+      .map(t => ({ id: normalizeRoomId(t.id), name: String(t.name || t.id) }))
+      .filter(t => t.id);
+
+    if (!myTeams.length) {
+      const teamId = newTeamId(user.uid);
+      await fbDb.collection('teams').doc(teamId).set(emptyTeamPayload(''));
+      myTeams = [{ id: teamId, name: '내 팀' }];
+      await saveUserDoc({ teams: myTeams, activeTeamId: teamId });
+    }
+
+    // 초대 링크(?team=)로 들어온 팀 코드는 내 계정 팀 목록에 연결한다
+    if (urlTeam && !myTeams.some(t => t.id === urlTeam)) {
+      myTeams.push({ id: urlTeam, name: urlTeam });
+      await saveUserDoc({ teams: myTeams });
+      toast('팀 코드 ' + urlTeam + '을(를) 내 계정에 연결했어요');
+    }
+
+    let target = urlTeam || normalizeRoomId(doc.activeTeamId) || myTeams[0].id;
+    if (!myTeams.some(t => t.id === target)) target = myTeams[0].id;
+    if (normalizeRoomId(doc.activeTeamId) !== target) await saveUserDoc({ activeTeamId: target });
+    activeTeamId = target;
+    teamRoomId = target;
+
+    // 계정 데이터 격리: 이 기기에 남은 이전 계정(또는 비로그인) 기록을 지운다
+    clearLocalTeamData();
+    resetInMemoryTeamData();
+    try { localStorage.setItem(SYNC_ROOM_KEY, target); } catch (e) {}
+    renderAll();
+    accountReady = true;
+    renderAccountUI();
+    showAccountLoading(false);
+    attachTeamSync(target);
+  } catch (err) {
+    console.warn('[account] resolve failed', err);
+    showAccountLoading(false);
+    accountReady = false;
+    setSyncStatus('error', '계정 정보를 불러오지 못했어요: ' + ((err && err.code) || '네트워크 오류'));
+    toast('계정 정보를 불러오지 못했어요 · 잠시 후 다시 열어 주세요');
+  }
+}
+
+async function onAuthChange(user) {
+  detachTeamSync();
+  if (user) {
+    signingOut = false;
+    currentUser = user;
+    closeAcctModals();
+    renderAccountUI();
+    await resolveAccountTeam(user);
+    return;
+  }
+  currentUser = null;
+  myTeams = [];
+  activeTeamId = '';
+  userDocRef = null;
+  renderAccountUI();
+  showAccountLoading(false);
+  if (signingOut) { signingOut = false; return; } // 로그아웃: 새로 열 때부터 비로그인 상태로 시작
+  // 비로그인: 기존 공유 흐름(?team= 코드 또는 winwin-main) 그대로
+  accountReady = true;
+  teamRoomId = resolveTeamRoomId();
+  const roomIn = document.getElementById('inTeamRoomId');
+  if (roomIn) roomIn.value = teamRoomId;
+  const linkEl = document.getElementById('syncInviteLink');
+  if (linkEl) linkEl.textContent = getInviteUrl();
+  setSyncStatus('connecting');
+  attachTeamSync(teamRoomId);
+}
+
+function acctErrorText(err) {
+  const code = (err && err.code) || '';
+  const map = {
+    'auth/invalid-email': '이메일 형식이 올바르지 않아요',
+    'auth/missing-email': '이메일을 입력해 주세요',
+    'auth/user-not-found': '이 이메일로 만든 계정이 없어요 · 회원가입을 해 주세요',
+    'auth/wrong-password': '비밀번호가 맞지 않아요',
+    'auth/invalid-credential': '이메일 또는 비밀번호가 맞지 않아요',
+    'auth/invalid-login-credentials': '이메일 또는 비밀번호가 맞지 않아요',
+    'auth/email-already-in-use': '이미 가입된 이메일이에요 · 로그인해 주세요',
+    'auth/weak-password': '비밀번호는 6자 이상으로 정해 주세요',
+    'auth/too-many-requests': '시도가 너무 많아요 · 잠시 후 다시 해 주세요',
+    'auth/operation-not-allowed': '이 로그인 방식이 아직 꺼져 있어요 · 관리자 설정이 필요해요',
+    'auth/network-request-failed': '네트워크 연결을 확인해 주세요',
+    'auth/unauthorized-domain': '이 주소는 Firebase에 승인되지 않았어요',
+    'auth/popup-blocked': '팝업이 막혀 있어요 · 이메일 로그인을 이용해 주세요',
+    'auth/popup-closed-by-user': '로그인 창을 닫았어요',
+    'auth/cancelled-popup-request': '로그인 창이 취소됐어요',
+    'auth/account-exists-with-different-credential': '같은 이메일의 다른 로그인 방식 계정이 있어요 · 이메일 로그인을 이용해 주세요'
+  };
+  return map[code] || ('로그인하지 못했어요: ' + (code || (err && err.message) || '알 수 없는 오류'));
+}
+
+function renderAccountUI() {
+  const chip = document.getElementById('acctChip');
+  if (chip) {
+    if (currentUser) {
+      const local = String(currentUser.email || '내 계정').split('@')[0];
+      chip.textContent = '👤 ' + (local.length > 9 ? local.slice(0, 9) + '…' : local);
+      chip.dataset.state = 'in';
+      chip.title = currentUser.email || '내 계정';
+    } else {
+      chip.textContent = '👤 로그인';
+      chip.dataset.state = '';
+      chip.title = '로그인 · 계정별로 팀을 따로 관리';
+    }
+  }
+  const emailEl = document.getElementById('acctEmailText');
+  if (emailEl) emailEl.textContent = currentUser ? (currentUser.email || '(이메일 없음)') : '-';
+  const cntEl = document.getElementById('acctTeamCount');
+  if (cntEl) cntEl.textContent = currentUser ? ('관리 중인 팀 ' + myTeams.length + '개') : '';
+  const list = document.getElementById('acctTeamList');
+  if (!list) return;
+  list.innerHTML = '';
+  if (!currentUser) return;
+  myTeams.forEach(t => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'acct-team' + (t.id === activeTeamId ? ' active' : '');
+    const box = document.createElement('div');
+    box.style.minWidth = '0';
+    const nm = document.createElement('div');
+    nm.className = 'acct-team-name';
+    nm.textContent = t.name || t.id;
+    const cd = document.createElement('div');
+    cd.className = 'acct-team-code';
+    cd.textContent = t.id;
+    box.appendChild(nm);
+    box.appendChild(cd);
+    const badge = document.createElement('span');
+    badge.className = 'acct-team-badge';
+    badge.textContent = t.id === activeTeamId ? '사용 중' : '전환';
+    b.appendChild(box);
+    b.appendChild(badge);
+    b.addEventListener('click', () => {
+      if (t.id === activeTeamId) { closeAcctSheet(); return; }
+      switchTeam(t.id);
+    });
+    list.appendChild(b);
+  });
+}
+
+function openAcctLogin() {
+  const errEl = document.getElementById('acctErr');
+  if (errEl) errEl.textContent = '';
+  const modal = document.getElementById('acctLoginModal');
+  if (modal) modal.classList.add('open');
+  const emailEl = document.getElementById('inAcctEmail');
+  if (emailEl) setTimeout(() => { try { emailEl.focus(); } catch (e) {} }, 60);
+}
+function closeAcctLogin() {
+  const modal = document.getElementById('acctLoginModal');
+  if (modal) modal.classList.remove('open');
+  const errEl = document.getElementById('acctErr');
+  if (errEl) errEl.textContent = '';
+}
+function openAcctSheet() {
+  renderAccountUI();
+  const codeEl = document.getElementById('inAcctLinkCode');
+  if (codeEl) codeEl.value = '';
+  const modal = document.getElementById('acctSheet');
+  if (modal) modal.classList.add('open');
+}
+function closeAcctSheet() {
+  const modal = document.getElementById('acctSheet');
+  if (modal) modal.classList.remove('open');
+}
+function closeAcctModals() {
+  closeAcctLogin();
+  closeAcctSheet();
+}
+
+function setAcctMode(mode) {
+  acctMode = mode === 'signup' ? 'signup' : 'login';
+  document.querySelectorAll('.acct-tab').forEach(t => t.classList.toggle('active', t.dataset.acctMode === acctMode));
+  const titleEl = document.getElementById('acctLoginTitle');
+  if (titleEl) titleEl.textContent = acctMode === 'signup' ? '새 계정 만들기' : '계정으로 로그인';
+  const btn = document.getElementById('btnAcctSubmit');
+  if (btn) btn.textContent = acctMode === 'signup' ? '회원가입' : '로그인';
+  const hint = document.getElementById('acctHint');
+  if (hint) hint.textContent = acctMode === 'signup'
+    ? "이메일과 비밀번호(6자 이상)만 있으면 돼요. 가입하면 새 팀이 하나 만들어져요."
+    : "처음이면 위에서 '회원가입'을 골라 새 계정을 만들 수 있어요.";
+  const errEl = document.getElementById('acctErr');
+  if (errEl) errEl.textContent = '';
+}
+
+async function doEmailAuth() {
+  const emailEl = document.getElementById('inAcctEmail');
+  const pwEl = document.getElementById('inAcctPassword');
+  const errEl = document.getElementById('acctErr');
+  const btn = document.getElementById('btnAcctSubmit');
+  const email = (emailEl ? emailEl.value : '').trim();
+  const pw = pwEl ? pwEl.value : '';
+  if (errEl) errEl.textContent = '';
+  if (!email) { if (errEl) errEl.textContent = '이메일을 입력해 주세요'; if (emailEl) emailEl.focus(); return; }
+  if (!pw) { if (errEl) errEl.textContent = '비밀번호를 입력해 주세요'; if (pwEl) pwEl.focus(); return; }
+  if (pw.length < 6) { if (errEl) errEl.textContent = '비밀번호는 6자 이상으로 정해 주세요'; if (pwEl) pwEl.focus(); return; }
+  if (!fbAuth) { if (errEl) errEl.textContent = '로그인 기능을 불러오지 못했어요 · 새로고침해 주세요'; return; }
+  const label = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = acctMode === 'signup' ? '가입 중…' : '로그인 중…'; }
+  try {
+    if (acctMode === 'signup') {
+      await fbAuth.createUserWithEmailAndPassword(email, pw);
+      toast('계정을 만들었어요 · 새 팀으로 시작합니다');
+    } else {
+      await fbAuth.signInWithEmailAndPassword(email, pw);
+      toast('로그인했어요');
+    }
+    if (pwEl) pwEl.value = '';
+    closeAcctLogin();
+  } catch (err) {
+    if (errEl) errEl.textContent = acctErrorText(err);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = label || (acctMode === 'signup' ? '회원가입' : '로그인'); }
+  }
+}
+
+async function doGoogleAuth() {
+  const errEl = document.getElementById('acctErr');
+  if (errEl) errEl.textContent = '';
+  if (!fbAuth) { if (errEl) errEl.textContent = '로그인 기능을 불러오지 못했어요 · 새로고침해 주세요'; return; }
+  try {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    await fbAuth.signInWithPopup(provider);
+    closeAcctLogin();
+    toast('Google 계정으로 로그인했어요');
+  } catch (err) {
+    console.warn('[account] google popup failed', err);
+    const code = (err && err.code) || '';
+    if (code === 'auth/popup-blocked' || code === 'auth/popup-closed-by-user' || code === 'auth/operation-not-supported-in-this-environment' || code === 'auth/cancelled-popup-request') {
+      if (errEl) errEl.textContent = '이 브라우저에서는 Google 로그인 창이 막혀요 · 이메일/비밀번호로 로그인해 주세요';
+    } else {
+      if (errEl) errEl.textContent = acctErrorText(err);
+    }
+  }
+}
+
+async function switchTeam(teamId) {
+  if (!currentUser || !teamId) return;
+  closeAcctSheet();
+  showAccountLoading(true);
+  await saveUserDoc({ activeTeamId: teamId });
+  activeTeamId = teamId;
+  goToTeam(teamId);
+}
+
+async function createTeam() {
+  if (!currentUser) return;
+  closeAcctSheet();
+  showAccountLoading(true);
+  try {
+    let teamId = newTeamId(currentUser.uid);
+    for (let i = 0; i < 6 && myTeams.some(t => t.id === teamId); i++) teamId = newTeamId(currentUser.uid);
+    const name = '내 팀 ' + (myTeams.length + 1);
+    await fbDb.collection('teams').doc(teamId).set(emptyTeamPayload(''));
+    myTeams.push({ id: teamId, name: name });
+    await saveUserDoc({ teams: myTeams, activeTeamId: teamId });
+    activeTeamId = teamId;
+    goToTeam(teamId);
+  } catch (err) {
+    console.warn('[account] create team failed', err);
+    showAccountLoading(false);
+    toast('새 팀을 만들지 못했어요: ' + ((err && err.code) || '오류'));
+  }
+}
+
+async function linkTeam() {
+  if (!currentUser) return;
+  const input = document.getElementById('inAcctLinkCode');
+  const code = normalizeRoomId(input ? input.value : '');
+  if (!code) { toast('팀 공유 코드를 입력해 주세요 (영문·숫자)'); return; }
+  closeAcctSheet();
+  showAccountLoading(true);
+  try {
+    if (!myTeams.some(t => t.id === code)) {
+      myTeams.push({ id: code, name: code });
+      await saveUserDoc({ teams: myTeams });
+    }
+    await saveUserDoc({ activeTeamId: code });
+    activeTeamId = code;
+    goToTeam(code);
+  } catch (err) {
+    console.warn('[account] link team failed', err);
+    showAccountLoading(false);
+    toast('팀 코드를 연결하지 못했어요');
+  }
+}
+
+async function doSignOut() {
+  closeAcctSheet();
+  signingOut = true;
+  detachTeamSync();
+  try { if (fbAuth) await fbAuth.signOut(); } catch (e) {}
+  clearLocalTeamData();
+  resetInMemoryTeamData();
+  try { localStorage.removeItem(SYNC_ROOM_KEY); } catch (e) {}
+  location.href = location.pathname;
+}
+
+// 팀 이름을 바꾸면 내 계정의 팀 목록에도 같이 반영한다
+function updateAccountTeamName(name) {
+  if (!currentUser || !userDocRef || !activeTeamId) return;
+  myTeams = myTeams.map(t => (t.id === activeTeamId ? { id: t.id, name: name } : t));
+  try { userDocRef.set({ teams: myTeams }, { merge: true }).catch(() => {}); } catch (e) {}
+  renderAccountUI();
+}
+
+function bindAccountUI() {
+  if (acctBound) return;
+  acctBound = true;
+  const chip = document.getElementById('acctChip');
+  if (chip) chip.addEventListener('click', () => { if (currentUser) openAcctSheet(); else openAcctLogin(); });
+  const closeLogin = document.getElementById('btnCloseAcctLogin');
+  if (closeLogin) closeLogin.addEventListener('click', closeAcctLogin);
+  const closeSheet = document.getElementById('btnCloseAcctSheet');
+  if (closeSheet) closeSheet.addEventListener('click', closeAcctSheet);
+  document.querySelectorAll('.acct-tab').forEach(t => t.addEventListener('click', () => setAcctMode(t.dataset.acctMode)));
+  const submit = document.getElementById('btnAcctSubmit');
+  if (submit) submit.addEventListener('click', doEmailAuth);
+  const google = document.getElementById('btnAcctGoogle');
+  if (google) google.addEventListener('click', doGoogleAuth);
+  const pw = document.getElementById('inAcctPassword');
+  if (pw) pw.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doEmailAuth(); } });
+  const email = document.getElementById('inAcctEmail');
+  if (email) email.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const p = document.getElementById('inAcctPassword'); if (p) p.focus(); } });
+  const newTeam = document.getElementById('btnAcctNewTeam');
+  if (newTeam) newTeam.addEventListener('click', createTeam);
+  const linkBtn = document.getElementById('btnAcctLink');
+  if (linkBtn) linkBtn.addEventListener('click', linkTeam);
+  const linkInput = document.getElementById('inAcctLinkCode');
+  if (linkInput) linkInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); linkTeam(); } });
+  const logout = document.getElementById('btnAcctLogout');
+  if (logout) logout.addEventListener('click', doSignOut);
+  ['acctLoginModal', 'acctSheet'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('click', e => { if (e.target && e.target.id === id) el.classList.remove('open'); });
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    closeAcctLogin();
+    closeAcctSheet();
+  });
+}
+
+function initAccount() {
+  const ok = initFirebaseCore();
+  bindAccountUI();
+  initTeamSyncUI();
+  renderAccountUI();
+  if (!ok || !fbAuth) {
+    // Auth를 쓸 수 없으면 예전처럼 비로그인 공유 모드로 동작한다
+    accountReady = true;
+    setSyncStatus('connecting');
+    attachTeamSync(teamRoomId);
+    return;
+  }
+  showAccountLoading(true);
+  setSyncStatus('connecting', '계정 확인 중…');
+  fbAuth.onAuthStateChanged(user => {
+    onAuthChange(user).catch(err => {
+      console.warn('[account] auth change failed', err);
+      showAccountLoading(false);
+      accountReady = true;
+      attachTeamSync(teamRoomId);
+    });
+  }, err => {
+    console.warn('[account] auth state error', err);
+    showAccountLoading(false);
+    accountReady = true;
+    setSyncStatus('offline', '로그인 상태를 확인하지 못했어요 · 이 기기에만 저장돼요');
+    attachTeamSync(teamRoomId);
+  });
+}
+
+// 스크립트의 let 선언이 모두 끝난 뒤에 시작한다
+(function startApp() {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(initAccount, 0));
+  } else {
+    setTimeout(initAccount, 0);
+  }
+})();
 
 function toast(msg) {
   const el = document.getElementById('toast');
@@ -4019,6 +4649,7 @@ document.getElementById('btnSaveTeamProfile').addEventListener('click', () => {
   if (!name) { toast('팀명을 입력해 주세요'); return; }
   teamProfile = { name };
   save('futsal_team_profile_v3', teamProfile);
+  updateAccountTeamName(name);
   renderTeamProfile();
   toast(name + ' 엠블럼을 생성했어요!');
 });
