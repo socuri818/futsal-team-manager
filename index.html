@@ -2035,12 +2035,20 @@ async function resolveAccountTeam(user) {
     if (normalizeRoomId(doc.activeTeamId) !== target) await saveUserDoc({ activeTeamId: target });
     activeTeamId = target;
     teamRoomId = target;
+    // 팀 설정 카드의 코드·초대 링크도 지금 계정의 팀으로 맞춘다
+    const roomInEl = document.getElementById('inTeamRoomId');
+    if (roomInEl) roomInEl.value = target;
+    const inviteEl = document.getElementById('syncInviteLink');
+    if (inviteEl) inviteEl.textContent = getInviteUrl();
 
     // 계정 데이터 격리: 이 기기에 남은 이전 계정(또는 비로그인) 기록을 지운다
     clearLocalTeamData();
     resetInMemoryTeamData();
     try { localStorage.setItem(SYNC_ROOM_KEY, target); } catch (e) {}
     renderAll();
+    // 이전에 보던 팀 이름이 입력칸에 남지 않도록 지금 팀 값으로 맞춘다
+    const nameIn = document.getElementById('inTeamName');
+    if (nameIn) nameIn.value = (teamProfile && teamProfile.name) || '';
     accountReady = true;
     renderAccountUI();
     showAccountLoading(false);
