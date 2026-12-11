@@ -1103,11 +1103,11 @@ if ('serviceWorker' in navigator) {
           <option value="FIXO">픽소(수비)</option>
         </select>
         <select class="sel" id="inTier">
-          <option value="5">티어 5 (S)</option>
-          <option value="4">티어 4 (A)</option>
+          <option value="1">티어 1 (S)</option>
+          <option value="2">티어 2 (A)</option>
           <option value="3" selected>티어 3 (B)</option>
-          <option value="2">티어 2 (C)</option>
-          <option value="1">티어 1 (D)</option>
+          <option value="4">티어 4 (C)</option>
+          <option value="5">티어 5 (D)</option>
         </select>
         <select class="sel" id="inGuest">
           <option value="0">정회원</option>
@@ -1451,7 +1451,8 @@ if ('serviceWorker' in navigator) {
 
 <script>
 const POS_LABEL = { PIVO: '피보', ALA: '아라', FIXO: '픽소' };
-const TIER_GRADE = { 5: 'S', 4: 'A', 3: 'B', 2: 'C', 1: 'D' };
+// 티어 숫자가 낮을수록 높은 등급: T1 = S, T2 = A, T3 = B, T4 = C, T5 = D
+const TIER_GRADE = { 1: 'S', 2: 'A', 3: 'B', 4: 'C', 5: 'D' };
 
 const DEFAULT_MATCH = {
   bookingId: 1,
@@ -2992,11 +2993,11 @@ function renderAttendance() {
           <option value="FIXO" ${m.pos==='FIXO'?'selected':''}>픽소(수비)</option>
         </select>
         <select class="sel ed-tier">
-          <option value="5" ${m.tier===5?'selected':''}>티어 5 (S)</option>
-          <option value="4" ${m.tier===4?'selected':''}>티어 4 (A)</option>
+          <option value="1" ${m.tier===1?'selected':''}>티어 1 (S)</option>
+          <option value="2" ${m.tier===2?'selected':''}>티어 2 (A)</option>
           <option value="3" ${m.tier===3?'selected':''}>티어 3 (B)</option>
-          <option value="2" ${m.tier===2?'selected':''}>티어 2 (C)</option>
-          <option value="1" ${m.tier===1?'selected':''}>티어 1 (D)</option>
+          <option value="4" ${m.tier===4?'selected':''}>티어 4 (C)</option>
+          <option value="5" ${m.tier===5?'selected':''}>티어 5 (D)</option>
         </select>
         <button class="btn-primary ed-save" style="padding:7px 11px;font-size:12px">적용</button>
         <button class="del-btn ed-del">삭제</button>
@@ -3085,23 +3086,33 @@ function buildBalancedTeams(count) {
   const sums = Array(count).fill(0);
   if (!pool.length) return res;
 
-  // 1) 포지션별로 팀 수(count)의 배수만큼만 먼저 균등 분배 (각 라운드마다 현재 티어 합이 낮은 팀부터 배정)
+  // 티어 1(S)=5점 … 티어 5(D)=1점 — 높을수록 강한 팀
+  const strength = tier => 6 - (tier || 3);
+
+  // 1) 포지션별로 팀 수(count)의 배수만큼만 먼저 균등 분배 (T1=S가 가장 강하고 숫자가 클수록 약함)
   const posList = ['FIXO', 'ALA', 'PIVO'];
   const leftovers = [];
+  // 상위 티어(T1·T2)를 적게 받은 팀부터 시작해 최상위 티어가 한 팀에 몰리지 않게 한다
+  const topCount = i => res[i].filter(p => p.tier <= 2).length;
   posList.forEach(pos => {
     const grp = pool.filter(m => m.pos === pos);
-    grp.sort((a, b) => (b.tier + Math.random() * 0.2) - (a.tier + Math.random() * 0.2));
+    // T1(S등급)부터 먼저 배정되도록 티어 오름차순
+    grp.sort((a, b) => (a.tier + Math.random() * 0.2) - (b.tier + Math.random() * 0.2));
     const fullRounds = Math.floor(grp.length / count);
     const usable = fullRounds * count;
+    let start = 0;
+    for (let i = 1; i < count; i++) {
+      const d = topCount(i) - topCount(start);
+      if (d < 0 || (d === 0 && sums[i] < sums[start])) start = i;
+    }
+    const forward = Array.from({ length: count }, (_, k) => (start + k) % count);
     for (let r = 0; r < fullRounds; r++) {
       const slice = grp.slice(r * count, (r + 1) * count);
-      // 현재 총 티어가 낮은 팀에 높은 티어 선수를 우선 배정
-      const teamOrder = Array.from({ length: count }, (_, i) => i)
-        .sort((a, b) => (sums[a] - sums[b]) || (res[a].length - res[b].length));
+      const teamOrder = r % 2 === 0 ? forward : forward.slice().reverse();
       slice.forEach((p, idx) => {
         const ti = teamOrder[idx];
         res[ti].push(p);
-        sums[ti] += p.tier;
+        sums[ti] += strength(p.tier);
       });
     }
     for (let k = usable; k < grp.length; k++) leftovers.push(grp[k]);
@@ -3112,8 +3123,8 @@ function buildBalancedTeams(count) {
     if (!posList.includes(m.pos)) leftovers.push(m);
   });
 
-  // 2) 포지션별로 딱 안 떨어지는 나머지 인원은 티어 우선순위로 배정
-  leftovers.sort((a, b) => (b.tier + Math.random() * 0.2) - (a.tier + Math.random() * 0.2));
+  // 2) 포지션별로 딱 안 떨어지는 나머지 인원은 티어 우선순위로 배정 (T1부터)
+  leftovers.sort((a, b) => (a.tier + Math.random() * 0.2) - (b.tier + Math.random() * 0.2));
   leftovers.forEach(p => {
     const minLen = Math.min(...res.map(t => t.length));
     let best = -1;
@@ -3129,37 +3140,57 @@ function buildBalancedTeams(count) {
       }
     }
     res[best].push(p);
-    sums[best] += p.tier;
+    sums[best] += strength(p.tier);
   });
 
-  // 3) 미세 보정: 두 팀 간 평균 티어 차이를 줄이는 1:1 스왑 탐색
+  // 3) 미세 보정: 평균 티어 차이를 줄이는 1:1 스왑 탐색 (평균 티어가 낮을수록 강한 팀).
+  //    단, 상위 티어를 한 팀에 몰아넣는 스왑은 하지 않는다.
   const avg = t => t.length ? t.reduce((s, x) => s + x.tier, 0) / t.length : 0;
   const spread = () => {
     const avgs = res.map(avg);
     return Math.max(...avgs) - Math.min(...avgs);
   };
-  for (let step = 0; step < 30; step++) {
-    let improved = false;
-    const curSpread = spread();
-    if (curSpread < 0.05) break;
-    for (let a = 0; a < count && !improved; a++) {
-      for (let b = a + 1; b < count && !improved; b++) {
-        for (let ia = 0; ia < res[a].length && !improved; ia++) {
-          for (let ib = 0; ib < res[b].length && !improved; ib++) {
-            const pa = res[a][ia], pb = res[b][ib];
-            res[a][ia] = pb; res[b][ib] = pa;
-            const nextSpread = spread();
-            if (nextSpread + 1e-9 < curSpread) {
-              improved = true;
-            } else {
-              res[a][ia] = pa; res[b][ib] = pb;
+  // T1(S등급) 인원의 팀 간 차이 — 0이면 가장 고르다
+  const starGap = () => {
+    const counts = res.map(team => team.filter(p => p.tier === 1).length);
+    return Math.max(...counts) - Math.min(...counts);
+  };
+  // 팀별 티어 인원 구성 차이 (T1 가장 무겁게 … T5 가장 가볍게): 작을수록 고르다
+  const mixCost = () => {
+    let cost = 0;
+    for (let tier = 1; tier <= 5; tier++) {
+      const counts = res.map(team => team.filter(p => p.tier === tier).length);
+      cost += (Math.max(...counts) - Math.min(...counts)) * (6 - tier);
+    }
+    return cost;
+  };
+  // 두 선수를 맞바꿔 보고 judge()가 참일 때만 확정하는 탐색
+  const trySwaps = (limit, judge) => {
+    for (let step = 0; step < limit; step++) {
+      const base = { spread: spread(), mix: mixCost(), star: starGap() };
+      let improved = false;
+      for (let a = 0; a < count && !improved; a++) {
+        for (let b = a + 1; b < count && !improved; b++) {
+          for (let ia = 0; ia < res[a].length && !improved; ia++) {
+            for (let ib = 0; ib < res[b].length && !improved; ib++) {
+              const pa = res[a][ia], pb = res[b][ib];
+              res[a][ia] = pb; res[b][ib] = pa;
+              if (judge(base)) improved = true;
+              else { res[a][ia] = pa; res[b][ib] = pb; }
             }
           }
         }
       }
+      if (!improved) break;
     }
-    if (!improved) break;
-  }
+  };
+  // 평균 티어 차이는 줄이되 고티어 구성은 나쁘게 만들지 않는다
+  trySwaps(30, b => spread() + 1e-9 < b.spread && mixCost() <= b.mix + 1e-9);
+  // 4) 평균 차이는 키우지 않고 티어 구성만 고르게
+  trySwaps(30, b => mixCost() + 1e-9 < b.mix && spread() <= b.spread + 1e-9);
+  // 5) T1(S등급)이 한 팀에 몰려 있으면 평균 차이를 반 등급까지 늘려서라도 나눈다
+  const spreadCap = spread() + 0.5;
+  trySwaps(30, b => starGap() + 1e-9 < b.star && spread() <= spreadCap);
 
   return res;
 }
