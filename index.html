@@ -4151,6 +4151,13 @@ document.querySelectorAll('#posFilterBar .f-chip').forEach(ch => {
   });
 });
 
+// 명단 표시 순서: 참석 → 보류 → 불참
+const STATUS_RANK = { in: 0, maybe: 1, out: 2 };
+function statusRank(s) {
+  const r = STATUS_RANK[s];
+  return r === undefined ? 3 : r;
+}
+
 // Attendance
 function renderAttendance() {
   normalizeMembers(members);
@@ -4166,7 +4173,11 @@ function renderAttendance() {
 
   const list = document.getElementById('attendList');
   list.innerHTML = '';
-  const visible = posFilter === 'ALL' ? members : members.filter(m => m.pos === posFilter);
+  // 포지션 필터 → 참석(in) → 보류(maybe) → 불참(out) 순으로 자동 정렬.
+  // 같은 상태끼리는 원래 배열 순서를 그대로 둔다(Array.prototype.sort는 stable).
+  const visible = (posFilter === 'ALL' ? members : members.filter(m => m.pos === posFilter))
+    .slice()
+    .sort((a, b) => statusRank(a.status) - statusRank(b.status));
 
   visible.forEach(m => {
     const row = document.createElement('div');
