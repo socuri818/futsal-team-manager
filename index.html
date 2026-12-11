@@ -1403,7 +1403,7 @@ if ('serviceWorker' in navigator) {
         </div>
         <div class="fs-field">
           <div class="fs-lbl">계좌번호</div>
-          <input class="inp" id="inDuesAccount" placeholder="예: 7942-14-11190" />
+          <input class="inp" id="inDuesAccount" placeholder="예: 1234-56-78901" />
         </div>
         <div class="fs-field">
           <div class="fs-lbl">안내 문구</div>
@@ -5347,9 +5347,9 @@ function createDuesYear() {
   const roster = (src && Array.isArray(src.members)) ? src.members : [];
   const next = {
     year: y,
-    monthlyFee: src ? (Number(src.monthlyFee) || 0) : 5000,
+    monthlyFee: src ? (Number(src.monthlyFee) || 0) : 0,
     carryover: carry,
-    bank: src ? src.bank : '카카오 뱅크',
+    bank: src ? src.bank : '',
     account: src ? src.account : '',
     feeNote: src ? src.feeNote : '',
     members: roster.map((m, i) => ({
