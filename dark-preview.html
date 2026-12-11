@@ -1256,6 +1256,21 @@
     .au-google { height: 50px; }
     .au-foot { display: none; }
   }
+  /* Safari 툴바처럼 화면이 짧은 모바일에서도 스크롤 없이 들어가게 */
+  @media (max-width: 919px) and (max-height: 800px) {
+    .au-shell { gap: 10px; padding-top: calc(12px + env(safe-area-inset-top)); padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+    .au-hero { gap: 6px; }
+    .au-sub { font-size: 12px; line-height: 1.5; }
+    .au-card { padding: 13px 13px 12px; }
+    .au-field { height: 46px; margin-top: 8px; }
+    .au-opts { margin-top: 10px; }
+    .au-err { min-height: 13px; margin-top: 5px; }
+    .au-cta { height: 48px; }
+    .au-divider { margin: 10px 0 9px; }
+    .au-google { height: 45px; }
+    .au-note { margin-top: 7px; font-size: 10px; line-height: 1.45; }
+    .au-foot { display: none; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .auth-splash *, body.auth-locked .au-shell > *, #authScreen.au-out { animation: none !important; transition: none !important; }
   }
