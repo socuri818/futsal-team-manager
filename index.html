@@ -1381,14 +1381,14 @@ if ('serviceWorker' in navigator) {
 
       <div class="acct-row">
         <div class="acct-top">
-          <span class="bank-chip" id="duesBank">카카오 뱅크</span>
+          <span class="bank-chip" id="duesBank"></span>
           <span class="copy-hint">길게 눌러 복사</span>
         </div>
-        <div class="acct-no mono" id="duesAccount">7942-14-11190</div>
+        <div class="acct-no mono" id="duesAccount">계좌 미등록</div>
       </div>
-      <div class="acct-note" id="duesFeeNote">* 민규, 대곤, +@ 회비 면제</div>
+      <div class="acct-note" id="duesFeeNote"></div>
       <div class="acct-meta">
-        <span id="duesFeeMeta">월 회비 5,000원</span>
+        <span id="duesFeeMeta">월 회비 0원</span>
         <span id="duesCarryMeta">이월금 0원</span>
       </div>
 
@@ -1573,33 +1573,18 @@ const POS_LABEL = { PIVO: '피보', ALA: '아라', FIXO: '픽소' };
 // 티어 숫자가 낮을수록 높은 등급: T1 = S, T2 = A, T3 = B, T4 = C, T5 = D
 const TIER_GRADE = { 1: 'S', 2: 'A', 3: 'B', 4: 'C', 5: 'D' };
 
+// 새 계정·새 팀·처음 연 기기는 빈 상태로 시작한다(샘플 명단·예약·일정 없음).
+// 실제 팀 데이터는 서버(팀 문서)에서만 받는다.
 const DEFAULT_MATCH = {
-  bookingId: 1,
-  date: '2026.12.13 (일) 07:00~09:00',
-  place: '에코파크 풋살장',
-  fee: 120000
+  bookingId: null,
+  date: '',
+  place: '',
+  fee: 0
 };
 
-const DEFAULT_MEMBERS = [
-  { id: 1, name: '김민수', pos: 'ALA', tier: 3, guest: false, status: 'in' },
-  { id: 2, name: '이준호', pos: 'PIVO', tier: 4, guest: false, status: 'in' },
-  { id: 3, name: '박서준', pos: 'FIXO', tier: 3, guest: false, status: 'out' },
-  { id: 4, name: '정우성', pos: 'FIXO', tier: 2, guest: false, status: 'in' },
-  { id: 5, name: '강지훈', pos: 'ALA', tier: 2, guest: false, status: 'out' },
-  { id: 6, name: '조성민', pos: 'PIVO', tier: 5, guest: false, status: 'in' },
-  { id: 7, name: '윤도현', pos: 'FIXO', tier: 4, guest: false, status: 'out' },
-  { id: 8, name: '장현우', pos: 'ALA', tier: 3, guest: false, status: 'in' },
-  { id: 9, name: '한승우', pos: 'PIVO', tier: 3, guest: false, status: 'out' },
-  { id: 10, name: '오세진', pos: 'PIVO', tier: 2, guest: false, status: 'in' },
-  { id: 11, name: '최태준', pos: 'FIXO', tier: 5, guest: false, status: 'out' },
-  { id: 12, name: '신동욱', pos: 'ALA', tier: 4, guest: false, status: 'in' }
-];
+const DEFAULT_MEMBERS = [];
 
-const DEFAULT_BOOKINGS = [
-  { id: 1, date: '2026.12.13 (일) 07:00~09:00', place: '에코파크 풋살장', fee: 120000, note: '솤리 예약 · 서울시 공공예약', status: 'confirmed' },
-  { id: 2, date: '2026.12.20 (일) 07:00~09:00', place: '마루공원 2풋살장', fee: 100000, note: '김민수 예약 · 오픈 대기', status: 'pending' },
-  { id: 3, date: '2026.12.27 (일) 07:00~09:00', place: '성남 탄천변 B구장', fee: 80000, note: '11대11 친선전 문의중', status: 'pending' }
-];
+const DEFAULT_BOOKINGS = [];
 
 function load(key, fallback) {
   try {
@@ -1646,6 +1631,7 @@ let matchFormat = 6; // 5, 6, 7
 let posFilter = 'ALL';
 let editingMemberId = null;
 let teams = [];
+let teamsPoolSig = '';
 let selectedForSwap = null;
 
 /* ============================================================
@@ -1955,6 +1941,10 @@ function resetInMemoryTeamData() {
   historyLog = [];
   ledgerAdj = {};
   diffAlert = null;
+  // 이전 계정·비로그인 화면에서 짜 둔 팀이 남아 보이지 않도록 함께 비운다
+  teams = [];
+  teamsPoolSig = '';
+  selectedForSwap = null;
   const res = normalizeDuesStore(emptyDuesStore());
   duesStore = res.store;
   dues = duesStore.years[duesStore.activeYear];
@@ -3844,8 +3834,21 @@ function buildRandomTeams(count) {
   return res;
 }
 
-function ensureTeams() {
-  if (teams.length !== teamCount) teams = buildBalancedTeams(teamCount);
+// 지금 출전 명단(참석·포지션·티어) 서명. 명단이 바뀌면 팀짜기를 다시 만든다.
+function teamsPoolSignature() {
+  return members.filter(m => m.status === 'in')
+    .map(m => [m.id, m.pos, m.tier].join(':'))
+    .join('|');
+}
+function ensureTeams(force) {
+  const sig = teamsPoolSignature();
+  // 팀 수가 바뀌었거나, 명단이 바뀌었거나(계정·팀 전환·명단 수정) 팀이 비어 있으면 다시 짠다.
+  // 그대로인 명단에서는 손으로 맞바꾼 팀을 유지한다.
+  if (force || teams.length !== teamCount || sig !== teamsPoolSig) {
+    teams = buildBalancedTeams(teamCount);
+    teamsPoolSig = sig;
+    selectedForSwap = null;
+  }
   renderTeams();
 }
 
@@ -5034,65 +5037,11 @@ document.getElementById('btnApplyOcr').addEventListener('click', () => {
   toast('캡처 반영 완료 (참석 ' + inSet.size + ' · 보류 ' + maybeSet.size + ')');
 });
 // ── 회비내역 (dues) ────────────────────────────────────────────
-// 2026년 시트(회비내역 FC winwin)에서 그대로 옮긴 초기값
-const DUES_SEED_MEMBERS = [
-  { name: '강혁구', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
-  { name: '고겸', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
-  { name: '권영중', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
-  { name: '김동인', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
-  { name: '김정만', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
-  { name: '김주민', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
-  { name: '김진욱', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
-  { name: '김태영', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
-  { name: '노지웅', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
-  { name: '서정일', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
-  { name: '송지현', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
-  { name: '신동호', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
-  { name: '이동준', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
-  { name: '이우재', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
-  { name: '임진권', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
-  { name: '정다니엘', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
-  { name: '주현진', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
-  { name: '채석훈', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
-  { name: '한경복', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
-  { name: '박진', months: ['O', 'O', 'O', 'O', 'O', '', '', '', '', '', '', ''], note: '' },
-  { name: '김영준', months: ['O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O'], note: '완납' },
-  { name: '박성준', months: ['', '', '', '', '', '', '', '', '', '', '', ''], note: '' },
-  { name: '김수진', months: ['', '', '', '', '', '', '', '', '', '', '', ''], note: '11/22 가입' },
-];
+// 회비 초기값 없음 — 실제 값은 서버(팀 문서)나 엑셀 가져오기로만 채운다
+// 팀 회비 초기값은 서버(팀 문서)에서만 온다. 새 계정·새 팀은 빈 회비로 시작한다.
+const DUES_SEED_MEMBERS = [];
 
-const DUES_SEED_ENTRIES = [
-  { date: '2026-01-10', title: '신년회', amount: 625700, type: 'out' },
-  { date: '2026-01-19', title: '음료수', amount: 7150, type: 'out' },
-  { date: '2026-01-21', title: '물36L', amount: 13820, type: 'out' },
-  { date: '2026-01-23', title: '음료수 파에', amount: 10800, type: 'out' },
-  { date: '2026-02-15', title: '음료수', amount: 11200, type: 'out' },
-  { date: '2026-02-24', title: '매칭 구장비', amount: 26000, type: 'out' },
-  { date: '2026-02-26', title: '음료수 파에', amount: 10800, type: 'out' },
-  { date: '2026-03-08', title: '음료수', amount: 10800, type: 'out' },
-  { date: '2026-04-13', title: '음료수 파에', amount: 10640, type: 'out' },
-  { date: '2026-05-06', title: '삼다수 2L*12ea', amount: 9900, type: 'out' },
-  { date: '2026-06-07', title: '축구공(센다)', amount: 58000, type: 'out' },
-  { date: '2026-06-09', title: '삼다수 2L*12ea', amount: 11900, type: 'out' },
-  { date: '2026-06-09', title: '음료수 파에', amount: 10490, type: 'out' },
-  { date: '2026-07-05', title: '뽕따', amount: 21900, type: 'out' },
-  { date: '2026-07-19', title: '종이컵', amount: 6090, type: 'out' },
-  { date: '2026-07-26', title: '음료수', amount: 7970, type: 'out' },
-  { date: '2026-08-02', title: '얼음', amount: 3800, type: 'out' },
-  { date: '2026-08-02', title: '음료수', amount: 3600, type: 'out' },
-  { date: '2026-08-09', title: '얼음', amount: 3800, type: 'out' },
-  { date: '2026-08-09', title: '음료수', amount: 3800, type: 'out' },
-  { date: '2026-08-23', title: '얼음 / 음료', amount: 7400, type: 'out' },
-  { date: '2026-08-30', title: '얼음 / 음료', amount: 7400, type: 'out' },
-  { date: '2026-09-12', title: '음료', amount: 15230, type: 'out' },
-  { date: '2026-09-27', title: '음료', amount: 11300, type: 'out' },
-  { date: '2026-09-27', title: '순대국', amount: 70000, type: 'out' },
-  { date: '2026-09-27', title: '커피', amount: 6000, type: 'out' },
-  { date: '2026-10-25', title: '음료', amount: 4000, type: 'out' },
-  { date: '2026-11-09', title: '음료', amount: 11600, type: 'out' },
-  { date: '2026-11-23', title: '음료', amount: 7900, type: 'out' },
-  { date: '2026-11-29', title: '음료', amount: 3800, type: 'out' },
-];
+const DUES_SEED_ENTRIES = [];
 
 /* ── 회비 데이터: 연도별 보관 ─────────────────────────────────
    futsal_dues_v3 = { activeYear: 2026, years: { 2026: {...}, 2027: {...} } }
@@ -5104,11 +5053,11 @@ const DUES_SEED_YEAR = 2026;
 function duesSeedYear(year) {
   return {
     year: Number(year) || DUES_SEED_YEAR,
-    monthlyFee: 5000,
+    monthlyFee: 0,
     carryover: 0,
-    bank: '카카오 뱅크',
-    account: '7942-14-11190',
-    feeNote: '* 민규, 대곤, +@ 회비 면제',
+    bank: '',
+    account: '',
+    feeNote: '',
     members: DUES_SEED_MEMBERS.map((m, i) => ({ id: i + 1, name: m.name, months: m.months.slice(), note: m.note })),
     entries: DUES_SEED_ENTRIES.map((e, i) => ({ id: i + 1, date: e.date, title: e.title, amount: e.amount, type: e.type }))
   };
@@ -5139,7 +5088,7 @@ function normalizeDuesYear(d, yearKey) {
 
   d.year = y;
   d.monthlyFee = Number(d.monthlyFee);
-  if (!isFinite(d.monthlyFee) || d.monthlyFee < 0) d.monthlyFee = 5000;
+  if (!isFinite(d.monthlyFee) || d.monthlyFee < 0) d.monthlyFee = 0;
   d.carryover = Number(d.carryover) || 0;
   d.bank = typeof d.bank === 'string' ? d.bank : seedBase.bank;
   d.account = typeof d.account === 'string' ? d.account : seedBase.account;
