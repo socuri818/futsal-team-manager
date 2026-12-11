@@ -1778,8 +1778,8 @@ function applyRemoteTeam(data) {
 }
 function pushTeamState() {
   if (!teamDocRef || suppressSyncPush || !accountReady) return;
-  // 로그인 계정: 팀 문서를 처음 받기 전에는 빈 값으로 덮어쓰지 않는다
-  if (currentUser && !teamSnapshotReady) return;
+  // 팀 문서를 처음 받기 전에는 이 기기의 임시 값으로 덮어쓰지 않는다
+  if (!teamSnapshotReady) return;
   const payload = buildTeamPayload();
   setSyncStatus('syncing');
   teamDocRef.set(payload).then(() => {
@@ -1792,7 +1792,7 @@ function pushTeamState() {
 }
 function scheduleSyncPush() {
   if (!teamDocRef || suppressSyncPush || !accountReady) return;
-  if (currentUser && !teamSnapshotReady) return;
+  if (!teamSnapshotReady) return;
   clearTimeout(syncPushTimer);
   syncPushTimer = setTimeout(pushTeamState, 300);
 }
