@@ -1021,6 +1021,7 @@
     --au-line: rgba(214, 244, 190, 0.14);
     --au-volt: #c8f542;
     --au-volt-ink: #10180a;
+    --au-accent: #c8f542;
     --au-field: rgba(255, 255, 255, 0.055);
     --au-field-line: rgba(214, 244, 190, 0.18);
     --au-pitch: #c8f542;
@@ -1045,15 +1046,16 @@
       --au-line: rgba(15, 23, 18, 0.12);
       --au-volt: #a8e02a;
       --au-volt-ink: #101a0a;
+      --au-accent: #4f8c06;
       --au-field: #f3f8ee;
       --au-field-line: rgba(15, 23, 18, 0.14);
       --au-pitch: #1f6b3a;
       --au-err: #c02626;
       --au-shadow: 0 22px 50px rgba(20, 46, 28, 0.16);
       background:
-        radial-gradient(110% 60% at 50% -14%, #d8eec7 0%, rgba(238, 246, 230, 0.4) 58%, transparent 78%),
-        radial-gradient(90% 55% at 50% 118%, #dfeada 0%, transparent 62%),
-        linear-gradient(180deg, #eef5e8 0%, #f4f8ef 52%, #e9f1e2 100%);
+        radial-gradient(110% 58% at 50% -12%, #cbe6a8 0%, rgba(234, 244, 222, 0.5) 56%, transparent 78%),
+        radial-gradient(90% 55% at 50% 118%, #cfe3c6 0%, transparent 62%),
+        linear-gradient(180deg, #eaf4e1 0%, #f3f8ec 52%, #e3efd9 100%);
     }
   }
 
@@ -1070,10 +1072,12 @@
     background: radial-gradient(78% 62% at 50% 40%, transparent 36%, rgba(4, 8, 5, 0.66) 100%);
   }
   @media (prefers-color-scheme: light) {
-    .au-pitch { opacity: 0.18; }
-    .au-beam-l { background: radial-gradient(ellipse at 50% 0%, rgba(154, 214, 60, 0.4), transparent 66%); }
-    .au-beam-r { background: radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.75), transparent 68%); }
-    .au-vignette { background: radial-gradient(78% 62% at 50% 40%, transparent 44%, rgba(238, 246, 228, 0.6) 100%); }
+    .au-pitch { opacity: 0.3; }
+    .au-beam-l { background: radial-gradient(ellipse at 50% 0%, rgba(150, 208, 52, 0.5), transparent 66%); }
+    .au-beam-r { background: radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.85), transparent 68%); }
+    .au-vignette { background: radial-gradient(78% 62% at 50% 40%, transparent 46%, rgba(226, 240, 214, 0.62) 100%); }
+    .au-badge { background: linear-gradient(160deg, rgba(126, 182, 12, 0.16), rgba(126, 182, 12, 0.04)); border-color: rgba(95, 158, 8, 0.45); box-shadow: 0 0 22px rgba(120, 180, 10, 0.16); }
+    .au-card { box-shadow: 0 22px 50px rgba(24, 56, 30, 0.14), 0 1px 0 rgba(255, 255, 255, 0.9) inset; }
   }
 
   .au-close {
@@ -1097,20 +1101,25 @@
     background: linear-gradient(160deg, rgba(200, 245, 66, 0.24), rgba(200, 245, 66, 0.05));
     border: 1.5px solid rgba(200, 245, 66, 0.5); box-shadow: 0 0 22px rgba(160, 230, 40, 0.22);
   }
-  .au-kicker { font-size: 9.5px; font-weight: 900; letter-spacing: 0.3em; color: var(--au-volt); }
+  .au-kicker { font-size: 9.5px; font-weight: 900; letter-spacing: 0.3em; color: var(--au-accent); }
   .au-title {
     margin: 0; font-size: clamp(23px, 6.2vw, 34px); line-height: 1.2;
     font-weight: 900; letter-spacing: -0.025em; word-break: keep-all;
   }
   .au-title span { display: block; }
-  .au-title-em { color: var(--au-volt); text-shadow: 0 0 24px rgba(200, 245, 66, 0.28); }
+  .au-title-em { color: var(--au-accent); text-shadow: 0 0 24px rgba(200, 245, 66, 0.28); }
   .au-sub { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--au-muted); font-weight: 700; word-break: keep-all; }
   .au-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 1px 0 0; padding: 0; list-style: none; }
   .au-chips li {
+    display: inline-flex; align-items: center; gap: 5px;
     font-size: 10.5px; font-weight: 800; color: var(--au-muted);
     border: 1px solid var(--au-line); background: rgba(255, 255, 255, 0.05);
     padding: 5px 9px; border-radius: 999px; white-space: nowrap;
   }
+  .au-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--au-volt); flex-shrink: 0; box-shadow: 0 0 7px rgba(200, 245, 66, 0.8); }
+  .au-chips li:nth-child(2) .au-dot { background: #38bdf8; box-shadow: 0 0 7px rgba(56, 189, 248, 0.75); }
+  .au-chips li:nth-child(3) .au-dot { background: #fb923c; box-shadow: 0 0 7px rgba(251, 146, 60, 0.7); }
+  .au-chips li:nth-child(4) .au-dot { background: #facc15; box-shadow: 0 0 7px rgba(250, 204, 21, 0.7); }
 
   .au-card {
     background: var(--au-card); border: 1.5px solid var(--au-card-line); border-radius: 22px;
@@ -1148,7 +1157,9 @@
     border-color: var(--au-volt); background: rgba(200, 245, 66, 0.07);
     box-shadow: 0 0 0 3px rgba(200, 245, 66, 0.15);
   }
-  .au-fico { width: 17px; text-align: center; font-size: 13px; opacity: 0.85; flex-shrink: 0; }
+  .au-fico { width: 18px; display: grid; place-items: center; color: var(--au-muted); flex-shrink: 0; transition: color 0.15s; }
+  .au-fico svg { width: 17px; height: 17px; }
+  .au-field:focus-within .au-fico { color: var(--au-accent); }
   .au-field input {
     flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; outline: none;
     color: var(--au-ink); font-family: inherit; font-size: 16px; font-weight: 700; letter-spacing: 0.01em;
@@ -1161,7 +1172,7 @@
   }
   .au-eye svg { width: 19px; height: 19px; }
   .au-eye .au-eye-slash { opacity: 0; transition: opacity 0.15s; }
-  .au-eye.on { color: var(--au-volt); }
+  .au-eye.on { color: var(--au-accent); }
   .au-eye.on .au-eye-slash { opacity: 1; }
 
   .au-opts { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
@@ -1214,7 +1225,7 @@
   .au-google[disabled] { opacity: 0.7; cursor: progress; }
   .au-g { width: 18px; height: 18px; }
 
-  .au-hint { margin: 9px 1px 0; font-size: 11px; font-weight: 800; color: var(--au-volt); }
+  .au-hint { margin: 9px 1px 0; font-size: 11px; font-weight: 800; color: var(--au-accent); }
   .au-note { margin: 9px 1px 0; font-size: 10.5px; line-height: 1.5; font-weight: 700; color: var(--au-muted); }
   .au-foot { text-align: center; font-size: 10.5px; font-weight: 800; color: var(--au-muted); opacity: 0.82; }
 
@@ -1317,10 +1328,10 @@ if ('serviceWorker' in navigator) {
       </h1>
       <p class="au-sub">출석체크부터 티어 팀짜기, 구장 예약, 회비 장부까지. 팀 운영에 필요한 모든 걸 한 곳에서.</p>
       <ul class="au-chips">
-        <li>⚽ 경기 일정</li>
-        <li>✅ 출석 체크</li>
-        <li>👥 팀짜기</li>
-        <li>💰 회비 장부</li>
+        <li><i class="au-dot"></i>경기 일정</li>
+        <li><i class="au-dot"></i>출석 체크</li>
+        <li><i class="au-dot"></i>팀짜기</li>
+        <li><i class="au-dot"></i>회비 장부</li>
       </ul>
     </div>
 
@@ -1333,11 +1344,15 @@ if ('serviceWorker' in navigator) {
 
       <form class="au-form" id="auForm" novalidate autocomplete="on">
         <label class="au-field" for="auEmail">
-          <span class="au-fico" aria-hidden="true">✉</span>
+          <span class="au-fico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.6" y="4.8" width="18.8" height="14.4" rx="3" /><path d="m3.8 7.2 7.3 5.3a1.6 1.6 0 0 0 1.8 0l7.3-5.3" /></svg>
+          </span>
           <input id="auEmail" type="email" inputmode="email" autocomplete="username" spellcheck="false" autocapitalize="off" placeholder="이메일" aria-label="이메일" />
         </label>
         <label class="au-field" for="auPassword">
-          <span class="au-fico" aria-hidden="true">🔒</span>
+          <span class="au-fico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.2" y="10.4" width="15.6" height="10.4" rx="2.8" /><path d="M8.2 10.4V7.9a3.8 3.8 0 0 1 7.6 0v2.5" /><circle cx="12" cy="15.6" r="1.15" fill="currentColor" stroke="none" /></svg>
+          </span>
           <input id="auPassword" type="password" autocomplete="current-password" placeholder="비밀번호 (6자 이상)" aria-label="비밀번호" />
           <button class="au-eye" id="auEye" type="button" aria-label="비밀번호 보기" aria-pressed="false">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2593,6 +2608,7 @@ function showAuthScreen(opts) {
     el.classList.remove('au-out');
     document.body.classList.remove('auth-booting');
     document.body.classList.add('auth-locked');
+    document.title = '풋살팀 매니저';
     refreshAuthPrefs();
     if (opts.error) authErr(opts.error);
     if (!opts.closable && window.matchMedia('(min-width: 920px)').matches) {
@@ -2616,7 +2632,13 @@ function closeAuthScreen() {
 }
 function revealApp() {
   document.body.classList.remove('auth-booting', 'auth-locked');
+  document.title = (teamProfile && teamProfile.name && String(teamProfile.name).trim()) || '풋살팀 매니저';
   authBusyState(false);
+}
+// 로그인 화면이 메인일 때는 팀 이름을 브라우저 탭 제목으로 노출하지 않는다
+function setDocTitle(t) {
+  if (document.body.classList.contains('auth-booting') || document.body.classList.contains('auth-locked')) return;
+  document.title = t;
 }
 function enterApp() {
   const el = document.getElementById('authScreen');
@@ -5164,7 +5186,7 @@ function renderTeamProfile() {
   if (hasName) {
     const tName = teamProfile.name.trim();
     titleEl.textContent = tName;
-    document.title = tName;
+    setDocTitle(tName);
     subEl.textContent = '출석 · 팀짜기 · 구장예약 · 출석부';
     crestEl.innerHTML = buildTeamCrestSVG(tName);
     crestEl.style.borderColor = 'transparent';
@@ -5173,7 +5195,7 @@ function renderTeamProfile() {
     setupEl.classList.remove('open');
   } else {
     titleEl.textContent = 'FC 풋살 매니저';
-    document.title = 'FC 풋살 매니저';
+    setDocTitle('FC 풋살 매니저');
     subEl.textContent = '팀명을 등록하면 맞춤 엠블럼이 생성돼요';
     crestEl.textContent = '⚽';
     crestEl.style.borderColor = 'var(--volt)';
