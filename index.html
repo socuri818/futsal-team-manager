@@ -2108,6 +2108,8 @@ function save(key, val) {
   try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
   // 팀 공유 데이터는 Firestore로도 밀어 넣는다(디바운스)
   if (typeof SYNCED_KEYS !== 'undefined' && SYNCED_KEYS && SYNCED_KEYS.indexOf(key) >= 0) {
+    // 아직 서버에 못 올린 수정으로 표시해 둔다(앱을 닫았다 열어도 유지)
+    try { markDirty(key); } catch (e) {}
     try { scheduleSyncPush(); } catch (e) {}
   }
 }
@@ -2163,6 +2165,8 @@ var SYNCED_KEYS = [
   'futsal_dues_v3'
 ];
 const SYNC_ROOM_KEY = 'futsal_team_room_v3';
+// 이 기기에서 마지막으로 로그인한 계정(계정·팀이 바뀌었는지 판단해 로컬 기록을 지울지 정한다)
+const LAST_UID_KEY = 'futsal_last_uid_v3';
 const SYNC_DEFAULT_ROOM = 'winwin-main';
 const SYNC_CLIENT_ID = 'c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
@@ -2189,6 +2193,26 @@ let suppressSyncPush = false;
 let syncPushTimer = null;
 let lastSyncAt = 0;
 let teamSnapshotReady = false;
+// --- 동기화 안전장치 상태 (v29) -------------------------------------------------
+// 서버에서 확인한 가장 최신 updatedAt / 화면에 반영한 가장 최신 updatedAt
+let lastRemoteUpdatedAt = 0;
+let lastAppliedUpdatedAt = 0;
+// 캐시가 아니라 실제 서버에서 온 스냅샷을 한 번이라도 받았는지
+let serverSnapshotSeen = false;
+// 아직 서버에 올리지 못한 수정(필드 이름 → true). 기기를 닫아도 남도록 localStorage에 보관한다.
+const DIRTY_KEY = 'futsal_pending_v3';
+let localDirty = (function () {
+  try {
+    const raw = localStorage.getItem(DIRTY_KEY);
+    const obj = raw ? JSON.parse(raw) : null;
+    return (obj && typeof obj === 'object') ? obj : {};
+  } catch (e) { return {}; }
+})();
+let pushInFlight = false;
+let pushAgain = false;
+let dirtyRev = 0;
+let lastForegroundCheckAt = 0;
+let pendingPush = false;
 
 const SYNC_STATES = {
   connecting: { chip: '🔄 연결 중', dot: '🔄', text: '서버에 연결 중…' },
@@ -2216,7 +2240,7 @@ function getInviteUrl(room) {
   return location.origin + location.pathname + '?team=' + encodeURIComponent(room || teamRoomId);
 }
 function buildTeamPayload() {
-  return {
+  return sanitizeTeamPayload({
     profile: teamProfile,
     match: match,
     members: members,
@@ -2226,7 +2250,132 @@ function buildTeamPayload() {
     dues: duesStore,
     updatedAt: Date.now(),
     updatedBy: SYNC_CLIENT_ID
+  });
+}
+// Firestore set()은 undefined 필드가 하나라도 있으면 예외를 던지고 그 쓰기는 통째로 사라진다.
+// (예: 예약에 fee가 없어 match.fee가 undefined가 되면 모든 저장이 조용히 실패했다)
+// 저장 직전에 항상 모양을 맞추고 undefined를 걷어낸다.
+function sanitizeTeamPayload(p) {
+  const src = p || {};
+  const m = (src.match && typeof src.match === 'object') ? src.match : {};
+  const clean = {
+    profile: { name: String((src.profile && src.profile.name) || '') },
+    match: {
+      bookingId: (m.bookingId === undefined ? null : m.bookingId),
+      date: String(m.date || ''),
+      place: String(m.place || ''),
+      fee: Number(m.fee) || 0
+    },
+    members: Array.isArray(src.members) ? src.members : [],
+    bookings: Array.isArray(src.bookings) ? src.bookings : [],
+    historyLog: Array.isArray(src.historyLog) ? src.historyLog : [],
+    ledgerAdj: (src.ledgerAdj && typeof src.ledgerAdj === 'object') ? src.ledgerAdj : {},
+    dues: src.dues,
+    updatedAt: Number(src.updatedAt) || Date.now(),
+    updatedBy: src.updatedBy || SYNC_CLIENT_ID
   };
+  if (clean.dues === undefined) delete clean.dues;
+  // 남은 undefined(null 프로토타입 값 포함)를 한 번 더 걷어낸다
+  try { return JSON.parse(JSON.stringify(clean)); } catch (e) { return clean; }
+}
+// 필드별 '아직 못 올린 수정' 표시 -------------------------------------------------
+const SYNC_FIELD_OF_KEY = {
+  futsal_team_profile_v3: 'profile',
+  futsal_match_v3: 'match',
+  futsal_members_v3: 'members',
+  futsal_bookings_v3: 'bookings',
+  futsal_history_v3: 'historyLog',
+  futsal_ledger_adj_v3: 'ledgerAdj',
+  futsal_dues_v3: 'dues'
+};
+function persistDirty() {
+  try { localStorage.setItem(DIRTY_KEY, JSON.stringify(localDirty)); } catch (e) {}
+}
+function markDirty(key) {
+  const field = SYNC_FIELD_OF_KEY[key];
+  if (!field) return;
+  localDirty[field] = true;
+  dirtyRev += 1;
+  persistDirty();
+}
+function hasDirty() { return Object.keys(localDirty).length > 0; }
+function clearDirty(fields) {
+  const list = fields || Object.keys(localDirty);
+  list.forEach(f => { delete localDirty[f]; });
+  persistDirty();
+}
+// 캐시·서버에서 받은 팀 문서 중, 이 기기가 아직 못 올린 필드는 덮지 않고 나머지만 반영한다
+function mergeTeamPayload(base, local, dirty) {
+  const out = {};
+  ['profile', 'match', 'members', 'bookings', 'historyLog', 'ledgerAdj', 'dues'].forEach(f => {
+    if (dirty && dirty[f]) {
+      out[f] = Array.isArray(local[f])
+        ? mergeArrayById(base && base[f], local[f], originState && originState[f])
+        : local[f];
+    } else {
+      out[f] = (base && base[f] !== undefined) ? base[f] : local[f];
+    }
+  });
+  out.updatedAt = local.updatedAt;
+  out.updatedBy = local.updatedBy;
+  return out;
+}
+// 마지막으로 서버와 완전히 맞춰진 상태(내 편집의 출발점). 3-way 병합의 기준이 된다.
+// 앱을 닫았다 열어도 기준을 유지하도록 localStorage에도 보관한다.
+const ORIGIN_KEY = 'futsal_origin_v3';
+let originState = (function () {
+  try {
+    const raw = localStorage.getItem(ORIGIN_KEY);
+    const obj = raw ? JSON.parse(raw) : null;
+    return (obj && typeof obj === 'object') ? obj : null;
+  } catch (e) { return null; }
+})();
+let originSavedTs = originState ? (Number(originState.updatedAt) || 0) : 0;
+function setOrigin(data) {
+  if (!data) return;
+  try { originState = JSON.parse(JSON.stringify(data)); } catch (e) { originState = data; }
+  if (originState && typeof originState === 'object') originState.__room = teamRoomId;
+  try {
+    const ts = Number(originState && originState.updatedAt) || 0;
+    if (ts && ts !== originSavedTs) {
+      localStorage.setItem(ORIGIN_KEY, JSON.stringify(originState));
+      originSavedTs = ts;
+    }
+  } catch (e) {}
+}
+function resetOrigin() {
+  originState = null;
+  originSavedTs = 0;
+  try { localStorage.removeItem(ORIGIN_KEY); } catch (e) {}
+}
+function arrayKeyOf(x) {
+  if (x && typeof x === 'object') {
+    if (x.id !== undefined && x.id !== null) return 'id:' + x.id;
+    if (x.name !== undefined) return 'n:' + x.name + '|' + (x.date || '');
+  }
+  try { return 'j:' + JSON.stringify(x); } catch (e) { return 'j:' + String(x); }
+}
+// 배열 항목 병함: 내가 지운 것은 지우고, 내가 더한 것은 더하고, 내가 안 건드린 항목은 서버의 최신값을 따른다.
+// 원점(내 편집이 시작된 상태)을 모르면 내 값을 그대로 쓴다.
+function mergeArrayById(baseArr, localArr, originArr) {
+  const base = Array.isArray(baseArr) ? baseArr : [];
+  const local = Array.isArray(localArr) ? localArr : [];
+  if (!Array.isArray(originArr)) return local;
+  const originKeys = new Set(originArr.map(arrayKeyOf));
+  const localMap = new Map(local.map(x => [arrayKeyOf(x), x]));
+  const baseMap = new Map(base.map(x => [arrayKeyOf(x), x]));
+  const removed = new Set([...originKeys].filter(k => !localMap.has(k)));
+  const out = [];
+  base.forEach(x => {
+    const k = arrayKeyOf(x);
+    if (removed.has(k)) return;
+    out.push(localMap.has(k) ? localMap.get(k) : x);
+  });
+  local.forEach(x => {
+    const k = arrayKeyOf(x);
+    if (!originKeys.has(k) && !baseMap.has(k)) out.push(x);
+  });
+  return out;
 }
 function writeLocalRaw(key, val) {
   try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
@@ -2247,90 +2396,261 @@ function backupLocalOnce() {
     }));
   } catch (e) {}
 }
-function applyRemoteTeam(data) {
+// 서버·캐시에서 받은 팀 문서를 화면에 반영한다.
+// opts.force === true 이면 '서버에서 새로고침'처럼 이 기기의 미전송 수정도 버리고 서버 값을 그대로 쓴다.
+// 그 외에는 이 기기가 아직 올리지 못한 필드를 덮어쓰지 않는다(수정 유실 방지).
+function applyRemoteTeam(data, opts) {
   if (!data) return;
+  const force = !!(opts && opts.force);
+  const keep = force ? {} : localDirty;
   suppressSyncPush = true;
   try {
     // 로그인 계정에서는 기기 백업을 건드리지 않는다(계정 간 데이터 섞임 방지)
     if (!currentUser) backupLocalOnce();
-    if (data.profile) { teamProfile = data.profile; writeLocalRaw('futsal_team_profile_v3', teamProfile); }
-    if (data.match) { match = data.match; writeLocalRaw('futsal_match_v3', match); }
-    if (Array.isArray(data.members)) { members = normalizeMembers(data.members); writeLocalRaw('futsal_members_v3', members); }
-    if (Array.isArray(data.bookings)) { bookings = data.bookings; writeLocalRaw('futsal_bookings_v3', bookings); }
-    if (Array.isArray(data.historyLog)) { historyLog = data.historyLog; writeLocalRaw('futsal_history_v3', historyLog); }
-    if (data.ledgerAdj && typeof data.ledgerAdj === 'object') { ledgerAdj = data.ledgerAdj; writeLocalRaw('futsal_ledger_adj_v3', ledgerAdj); }
-    if (data.dues && typeof data.dues === 'object') {
+    if (data.profile && !keep.profile) { teamProfile = data.profile; writeLocalRaw('futsal_team_profile_v3', teamProfile); }
+    if (data.match && !keep.match) { match = data.match; writeLocalRaw('futsal_match_v3', match); }
+    if (Array.isArray(data.members) && !keep.members) { members = normalizeMembers(data.members); writeLocalRaw('futsal_members_v3', members); }
+    if (Array.isArray(data.bookings) && !keep.bookings) { bookings = data.bookings; writeLocalRaw('futsal_bookings_v3', bookings); }
+    if (Array.isArray(data.historyLog) && !keep.historyLog) { historyLog = data.historyLog; writeLocalRaw('futsal_history_v3', historyLog); }
+    if (data.ledgerAdj && typeof data.ledgerAdj === 'object' && !keep.ledgerAdj) { ledgerAdj = data.ledgerAdj; writeLocalRaw('futsal_ledger_adj_v3', ledgerAdj); }
+    if (data.dues && typeof data.dues === 'object' && !keep.dues) {
       const storeRes = normalizeDuesStore(data.dues);
       duesStore = storeRes.store;
       dues = duesStore.years[duesStore.activeYear];
       writeLocalRaw('futsal_dues_v3', duesStore);
     }
-    if (typeof data.updatedAt === 'number') lastSyncAt = data.updatedAt;
+    const ts = Number(data.updatedAt) || 0;
+    if (ts) lastSyncAt = ts;
+    lastAppliedUpdatedAt = Math.max(lastAppliedUpdatedAt, ts);
+    if (force) clearDirty();
+    // 이 기기가 미전송 수정을 갖고 있지 않을 때만 '원점'을 서버 값으로 옮긴다(3-way 병합 기준 보존)
+    if (!hasDirty()) setOrigin(data);
     renderAll();
     if (typeof ensureTeams === 'function') { try { ensureTeams(); } catch (e) {} }
   } finally {
     suppressSyncPush = false;
   }
 }
-function pushTeamState() {
+// 이 기기의 수정을 서버에 올린다.
+// 다른 기기가 그 사이에 바꿔 둔 필드는 서버 값을 기준으로 하고, 이 기기가 고친 필드만 얹어서 보낸다.
+async function pushTeamState() {
   if (!teamDocRef || suppressSyncPush || !accountReady) return;
-  // 팀 문서를 처음 받기 전에는 이 기기의 임시 값으로 덮어쓰지 않는다
-  if (!teamSnapshotReady) return;
-  const payload = buildTeamPayload();
-  setSyncStatus('syncing');
-  teamDocRef.set(payload).then(() => {
-    lastSyncAt = payload.updatedAt;
+  // 팀 문서를 처음 받기 전에는 이 기기의 임시 값으로 덮어쓰지 않는다 (받은 뒤 pendingPush로 다시 올린다)
+  if (!serverSnapshotSeen) { pendingPush = true; return; }
+  if (pushInFlight) { pushAgain = true; return; }
+  if (!hasDirty() && !pendingPush) return;
+  clearTimeout(syncPushTimer);
+  syncPushTimer = null;
+  const dirtySnapshot = Object.assign({}, localDirty);
+  const revAtStart = dirtyRev;
+  pushInFlight = true;
+  setSyncStatus('syncing', '서버에 저장 중…');
+  try {
+    // 1) 서버 현재 값을 먼저 확인한다(네트워크 읽기). 확인하지 못하면 함부로 덮어쓰지 않고 나중에 다시 시도한다.
+    const rb = await readServerBase();
+    if (!rb.ok) {
+      pushInFlight = false;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setSyncStatus('offline', '오프라인 · 연결되면 서버에 반영할게요');
+        return;
+      }
+      if (pushRetryCount < 8) {
+        pushRetryCount += 1;
+        setSyncStatus('syncing', '서버 확인 중 · 잠시 후 다시 시도할게요');
+        clearTimeout(syncPushTimer);
+        syncPushTimer = setTimeout(() => { pushTeamState(); }, 2500);
+      } else {
+        setSyncStatus('error', '서버에 연결하지 못해 이 기기에만 저장돼 있어요');
+      }
+      return;
+    }
+    pushRetryCount = 0;
+    const base = rb.data;
+    // 2) 이 기기의 값 + 아직 못 올린 필드로 보낼 문서를 만든다
+    const local = buildTeamPayload();
+    let out = local;
+    if (base) {
+      const baseTs = Number(base.updatedAt) || 0;
+      const originTs = Number(originState && originState.updatedAt) || 0;
+      // 내 편집이 시작된 상태보다 서버가 더 새롭다 → 다른 기기가 먼저 바꿨다 → 내가 고친 것만 얹는다
+      if (baseTs > originTs) {
+        out = mergeTeamPayload(base, local, dirtySnapshot);
+        // 다른 기기의 최신 값도 화면에 반영한다(내가 고친 필드는 유지)
+        try { applyRemoteTeam(base); } catch (e) {}
+      }
+      lastRemoteUpdatedAt = Math.max(lastRemoteUpdatedAt, baseTs);
+    }
+    out = sanitizeTeamPayload(out);
+    out.updatedAt = Date.now();
+    out.updatedBy = SYNC_CLIENT_ID;
+    // 3) 전체 문서를 덮어쓴다 (위에서 서버 최신 값과 합쳤으므로 다른 기기 수정을 지우지 않는다)
+    await teamDocRef.set(out);
+    lastSyncAt = out.updatedAt;
+    lastRemoteUpdatedAt = Math.max(lastRemoteUpdatedAt, out.updatedAt);
+    lastAppliedUpdatedAt = Math.max(lastAppliedUpdatedAt, out.updatedAt);
+    pendingPush = false;
+    const hadNewEdits = dirtyRev !== revAtStart;
+    if (hadNewEdits) {
+      // 올리는 동안 또 고쳤으면 그 수정만 남기고, 나머지는 올린 값으로 맞춘다
+      clearDirty(Object.keys(dirtySnapshot));
+    } else {
+      clearDirty();
+    }
+    // 서버에 쓴 값(다른 기기 것과 합쳐진 결과)을 이 기기 화면에도 그대로 맞춘다.
+    // 이걸 빠뜨리면 다음 저장에서 합쳐진 항목(다른 기기가 더한 사람)이 다시 지워진다.
+    try { applyRemoteTeam(out); } catch (e) {}
+    setOrigin(out);
+    if (hadNewEdits && hasDirty()) pushAgain = true;
     setSyncStatus('synced');
-  }).catch(err => {
-    console.warn('[sync] write failed', err);
-    setSyncStatus('error', '서버에 저장하지 못했어요: ' + ((err && err.code) || '알 수 없는 오류'));
-  });
+  } catch (err) {
+    console.warn('[save failed]', err);
+    setSyncStatus('error', '서버에 저장하지 못했어요: ' + ((err && (err.code || err.message)) || '알 수 없는 오류'));
+  } finally {
+    pushInFlight = false;
+    if (pushAgain) { pushAgain = false; scheduleSyncPush(); }
+  }
+}
+let pushRetryCount = 0;
+// 서버 문서를 네트워크에서 직접 읽는다. 실패하면 몇 번 다시 시도하고, 그래도 안 되면 '확인 못함'으로 알린다.
+async function readServerBase() {
+  let lastErr = null;
+  for (let i = 0; i < 3; i += 1) {
+    try {
+      const snap = await teamDocRef.get({ source: 'server' });
+      return { ok: true, exists: !!(snap && snap.exists), data: (snap && snap.exists) ? (snap.data() || null) : null };
+    } catch (e) {
+      lastErr = e;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) break;
+      await new Promise(r => setTimeout(r, 300 * (i + 1)));
+    }
+  }
+  return { ok: false, err: lastErr };
 }
 function scheduleSyncPush() {
   if (!teamDocRef || suppressSyncPush || !accountReady) return;
-  if (!teamSnapshotReady) return;
+  if (!serverSnapshotSeen) { pendingPush = true; return; }
   clearTimeout(syncPushTimer);
-  syncPushTimer = setTimeout(pushTeamState, 300);
+  syncPushTimer = setTimeout(() => { pushTeamState(); }, 300);
+}
+// 대기 중인 저장을 즉시 실행한다(앱을 닫거나 백그라운드로 갈 때)
+function flushSyncPush() {
+  if (syncPushTimer) { clearTimeout(syncPushTimer); syncPushTimer = null; }
+  if (!teamDocRef || !accountReady) return;
+  if (!hasDirty() && !pendingPush) return;
+  try { pushTeamState(); } catch (e) { console.warn('[sync] flush failed', e); }
 }
 function seedTeamDoc() {
   if (!teamDocRef) return;
   if (!accountReady) return;
   setSyncStatus('syncing', '서버에 팀 데이터를 처음 올리는 중…');
   // 로그인 계정의 새 팀은 이 기기에 남은 값을 올리지 않고 빈 팀으로 시작한다(계정 간 섞임 방지)
-  const payload = currentUser
+  const payload = sanitizeTeamPayload(currentUser
     ? emptyTeamPayload((teamProfile && teamProfile.name) || '')
-    : buildTeamPayload();
-  teamDocRef.set(payload).then(() => {
-    lastSyncAt = payload.updatedAt;
-    teamSnapshotReady = true;
-    setSyncStatus('synced');
-    toast('팀 데이터를 서버에 처음 올렸어요');
-  }).catch(err => {
+    : buildTeamPayload());
+  try {
+    teamDocRef.set(payload).then(() => {
+      lastSyncAt = payload.updatedAt;
+      teamSnapshotReady = true;
+      serverSnapshotSeen = true;
+      lastRemoteUpdatedAt = Math.max(lastRemoteUpdatedAt, payload.updatedAt);
+      setSyncStatus('synced');
+      toast('팀 데이터를 서버에 처음 올렸어요');
+    }).catch(err => {
+      console.warn('[sync] seed failed', err);
+      setSyncStatus('error', '서버에 팀 데이터를 올리지 못했어요: ' + ((err && err.code) || '알 수 없는 오류'));
+    });
+  } catch (err) {
     console.warn('[sync] seed failed', err);
-    setSyncStatus('error', '서버에 팀 데이터를 올리지 못했어요: ' + ((err && err.code) || '알 수 없는 오류'));
-  });
+    setSyncStatus('error', '서버에 팀 데이터를 올리지 못했어요: ' + ((err && (err.code || err.message)) || '알 수 없는 오류'));
+  }
 }
 function attachTeamSync(roomId) {
   if (!fbDb) return;
   if (teamDocUnsub) { try { teamDocUnsub(); } catch (e) {} teamDocUnsub = null; }
   teamDocRef = fbDb.collection('teams').doc(roomId);
   teamSnapshotReady = false;
+  serverSnapshotSeen = false;
+  lastRemoteUpdatedAt = 0;
+  lastAppliedUpdatedAt = 0;
+  // 저장해 둔 '원점'이 다른 팀 것이면 버린다(같은 팀이면 재시작 후 3-way 병합 기준으로 쓴다)
+  if (!originState || originState.__room !== roomId) resetOrigin();
   teamDocUnsub = teamDocRef.onSnapshot({ includeMetadataChanges: true }, snap => {
-    if (snap.metadata && snap.metadata.hasPendingWrites) return; // 내가 방금 쓴 값의 로컬 에코
-    if (!snap.exists) { seedTeamDoc(); return; }
-    const data = snap.data() || {};
-    teamSnapshotReady = true;
-    if (data.updatedBy === SYNC_CLIENT_ID && !(snap.metadata && snap.metadata.fromCache)) {
-      lastSyncAt = data.updatedAt || lastSyncAt;
-      setSyncStatus('synced');
+    const md = snap.metadata || {};
+    if (md.hasPendingWrites) return; // 내가 방금 쓴 값의 로컬 에코
+    const fromCache = !!md.fromCache;
+    if (!snap.exists) {
+      // 캐시에 문서가 없다는 것만으로 빈 팀 문서를 만들어 덮어쓰지 않는다
+      if (!fromCache) { serverSnapshotSeen = true; teamSnapshotReady = true; seedTeamDoc(); }
       return;
     }
+    const data = snap.data() || {};
+    const ts = Number(data.updatedAt) || 0;
+    if (fromCache) {
+      // 실제 서버 값을 이미 받았으면 캐시값으로 되돌리지 않는다
+      if (serverSnapshotSeen) return;
+      // 아직 못 올린 수정이 있으면 캐시값으로 덮지 않는다
+      if (hasDirty() || pendingPush) return;
+      if (ts && ts < lastAppliedUpdatedAt) return;
+      applyRemoteTeam(data);
+      setSyncStatus('connecting', '서버 최신 상태 확인 중…');
+      return;
+    }
+    // 여기부터는 실제 서버 스냅샷
+    const firstServer = !serverSnapshotSeen;
+    serverSnapshotSeen = true;
+    teamSnapshotReady = true;
+    lastRemoteUpdatedAt = Math.max(lastRemoteUpdatedAt, ts);
+    if (data.updatedBy === SYNC_CLIENT_ID) {
+      lastSyncAt = ts || lastSyncAt;
+      lastAppliedUpdatedAt = Math.max(lastAppliedUpdatedAt, ts);
+      setSyncStatus('synced');
+      if (firstServer && (pendingPush || hasDirty())) { pendingPush = true; scheduleSyncPush(); }
+      return;
+    }
+    // 뒤늦게 도착한 옛 값은 적용하지 않는다(롤백 방지)
+    if (ts && ts < lastAppliedUpdatedAt) return;
     applyRemoteTeam(data);
     setSyncStatus('synced');
+    if (pendingPush || hasDirty()) { pendingPush = true; scheduleSyncPush(); }
   }, err => {
     console.warn('[sync] snapshot error', err);
     setSyncStatus('error', '실시간 동기화 오류: ' + ((err && err.code) || '알 수 없음'));
   });
+}
+// 앱이 다시 앞으로 나왔을 때(포그라운드·온라인·페이지 복귀) 서버 최신 상태를 확인한다
+function onSyncForeground(force) {
+  if (!teamDocRef || !accountReady) return;
+  const now = Date.now();
+  if (!force && now - lastForegroundCheckAt < 2500) return;
+  lastForegroundCheckAt = now;
+  if (hasDirty() || pendingPush) { pendingPush = true; scheduleSyncPush(); return; }
+  const ref = teamDocRef;
+  ref.get({ source: 'server' }).then(snap => {
+    if (!snap.exists || teamDocRef !== ref) return;
+    const data = snap.data() || {};
+    const ts = Number(data.updatedAt) || 0;
+    serverSnapshotSeen = true;
+    teamSnapshotReady = true;
+    lastRemoteUpdatedAt = Math.max(lastRemoteUpdatedAt, ts);
+    if (data.updatedBy === SYNC_CLIENT_ID || ts <= lastAppliedUpdatedAt) { setSyncStatus('synced'); return; }
+    applyRemoteTeam(data);
+    setSyncStatus('synced');
+  }).catch(() => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) setSyncStatus('offline', '오프라인 · 연결되면 다시 맞출게요');
+  });
+}
+function initSyncLifecycle() {
+  if (window.__syncLifecycleBound) return;
+  window.__syncLifecycleBound = true;
+  const onHide = () => { try { flushSyncPush(); } catch (e) {} };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') onHide();
+    else if (document.visibilityState === 'visible') onSyncForeground(false);
+  });
+  window.addEventListener('pagehide', onHide);
+  window.addEventListener('pageshow', () => onSyncForeground(true));
+  window.addEventListener('online', () => { setSyncStatus('connecting', '연결됨 · 서버와 맞추는 중…'); onSyncForeground(true); });
+  window.addEventListener('focus', () => onSyncForeground(false));
 }
 function initTeamSyncUI() {
   const chip = document.getElementById('syncChip');
@@ -2366,8 +2686,16 @@ function initTeamSyncUI() {
   if (btnPull) btnPull.addEventListener('click', () => {
     if (!teamDocRef) { toast('아직 서버에 연결되지 않았어요'); return; }
     setSyncStatus('syncing', '서버 데이터를 다시 받는 중…');
-    teamDocRef.get().then(snap => {
-      if (snap.exists) { applyRemoteTeam(snap.data() || {}); toast('서버 데이터를 새로 받았어요'); }
+    // 캐시가 아니라 반드시 서버에서 읽는다(오프라인이면 실패).
+    // 누르면 이 기기의 미전송 수정은 버리고 서버 값을 그대로 따른다.
+    teamDocRef.get({ source: 'server' }).then(snap => {
+      if (snap.exists) {
+        pendingPush = false;
+        serverSnapshotSeen = true;
+        teamSnapshotReady = true;
+        applyRemoteTeam(snap.data() || {}, { force: true });
+        toast('서버 데이터를 새로 받았어요');
+      }
       setSyncStatus('synced');
     }).catch(err => {
       console.warn('[sync] pull failed', err);
@@ -2440,7 +2768,11 @@ function clearLocalTeamData() {
     SYNCED_KEYS.forEach(k => localStorage.removeItem(k));
     localStorage.removeItem('futsal_diff_alert_v3');
     localStorage.removeItem('futsal_pre_sync_backup_v3');
+    localStorage.removeItem(DIRTY_KEY);
   } catch (e) {}
+  localDirty = {};
+  dirtyRev += 1;
+  resetOrigin();
 }
 
 function resetInMemoryTeamData() {
@@ -2465,6 +2797,11 @@ function detachTeamSync() {
   syncPushTimer = null;
   if (teamDocUnsub) { try { teamDocUnsub(); } catch (e) {} teamDocUnsub = null; }
   teamDocRef = null;
+  teamSnapshotReady = false;
+  serverSnapshotSeen = false;
+  pendingPush = false;
+  pushAgain = false;
+  resetOrigin();
 }
 
 function newTeamId(uid) {
@@ -2541,9 +2878,19 @@ async function resolveAccountTeam(user) {
     const inviteEl = document.getElementById('syncInviteLink');
     if (inviteEl) inviteEl.textContent = getInviteUrl();
 
-    // 계정 데이터 격리: 이 기기에 남은 이전 계정(또는 비로그인) 기록을 지운다
-    clearLocalTeamData();
-    resetInMemoryTeamData();
+    // 계정 데이터 격리: 이전 계정(또는 비로그인) 기록은 지운다.
+    // 다만 '같은 계정 + 같은 팀'으로 다시 연 것이면 이 기기에 남은 미전송 수정을 지우지 않는다
+    // (서버 응답이 늦은 동안 빈 팀이 보이거나, 닫힌 앱의 수정이 사라지는 것을 막는다).
+    let sameContext = false;
+    try {
+      sameContext = (localStorage.getItem(LAST_UID_KEY) === String(user.uid)) &&
+        (normalizeRoomId(localStorage.getItem(SYNC_ROOM_KEY)) === normalizeRoomId(target));
+    } catch (e) {}
+    if (!sameContext) {
+      clearLocalTeamData();
+      resetInMemoryTeamData();
+    }
+    try { localStorage.setItem(LAST_UID_KEY, String(user.uid)); } catch (e) {}
     try { localStorage.setItem(SYNC_ROOM_KEY, target); } catch (e) {}
     renderAll();
     // 이전에 보던 팀 이름이 입력칸에 남지 않도록 지금 팀 값으로 맞춘다
@@ -2999,6 +3346,7 @@ async function doSignOut() {
   clearLocalTeamData();
   resetInMemoryTeamData();
   try { localStorage.removeItem(SYNC_ROOM_KEY); } catch (e) {}
+  try { localStorage.removeItem(LAST_UID_KEY); } catch (e) {}
   location.replace(location.pathname);
 }
 
@@ -3039,6 +3387,7 @@ function initAccount() {
   bindAccountUI();
   bindAuthScreen();
   initTeamSyncUI();
+  initSyncLifecycle();
   renderAccountUI();
   if (!ok || !fbAuth) {
     // Auth를 쓸 수 없으면 예전처럼 비로그인 공유 모드로 동작한다
@@ -4902,7 +5251,7 @@ function autoAdvanceMatchIfPast() {
     .sort((a, b) => parseMatchTimes(a.date).startMs - parseMatchTimes(b.date).startMs);
   if (upcoming.length > 0) {
     const nextB = upcoming[0];
-    match = { date: nextB.date, place: nextB.place, fee: nextB.fee };
+    match = { bookingId: nextB.id, date: nextB.date, place: nextB.place, fee: Number(nextB.fee) || 0 };
     save('futsal_match_v3', match);
     return false;
   }
@@ -5416,7 +5765,7 @@ function renderBookings() {
       b.status = STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length];
       save('futsal_bookings_v3', bookings);
       if (b.status === 'canceled' && (b.id === match.bookingId || (b.date === match.date && b.place === match.place))) {
-        match = { date: '', place: '' };
+        match = { bookingId: null, date: '', place: '', fee: 0 };
         save('futsal_match_v3', match);
         renderMatch();
       }
@@ -5424,7 +5773,7 @@ function renderBookings() {
       toast('상태를 "' + STATUS_LABEL[b.status] + '"(으)로 바꿨어요');
     });
     card.querySelector('.link-btn').addEventListener('click', () => {
-      match = { bookingId: b.id, date: b.date, place: b.place, fee: b.fee };
+      match = { bookingId: b.id, date: b.date, place: b.place, fee: Number(b.fee) || 0 };
       save('futsal_match_v3', match);
       renderAll();
       switchTab('attend');
@@ -5435,7 +5784,7 @@ function renderBookings() {
       bookings = bookings.filter(x => x.id !== b.id);
       save('futsal_bookings_v3', bookings);
       if (wasActive || bookings.length === 0) {
-        match = { date: '', place: '' };
+        match = { bookingId: null, date: '', place: '', fee: 0 };
         save('futsal_match_v3', match);
       }
       renderMatch();
@@ -5469,7 +5818,7 @@ document.getElementById('btnAddBooking').addEventListener('click', () => {
   const status = document.getElementById('inBkStatus').value;
   if (!rawDate || !place) { toast('날짜와 구장명을 입력해 주세요'); return; }
   const date = formatDateTimeRange(rawDate, st, ed);
-  bookings.unshift({ id: Date.now(), date, place, note, status });
+  bookings.unshift({ id: Date.now(), date, place, note, status, fee: 0 });
   save('futsal_bookings_v3', bookings);
   document.getElementById('inBkPlace').value = '';
   document.getElementById('inBkNote').value = '';
