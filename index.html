@@ -483,6 +483,44 @@
     box-sizing: border-box;
   }
 
+  /* 회비내역 공유: 이미지 / 엑셀 선택 시트 */
+  .sheet-modal {
+    position: fixed; inset: 0; z-index: 80;
+    display: none; align-items: flex-end; justify-content: center;
+    padding: 0 10px calc(10px + env(safe-area-inset-bottom));
+    background: rgba(6, 14, 10, 0.72);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  }
+  .sheet-modal.open { display: flex; }
+  .sheet-card {
+    width: 100%; max-width: 470px;
+    display: flex; flex-direction: column; gap: 10px;
+    background: var(--surface); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 18px;
+    padding: 14px;
+    box-shadow: 0 -10px 44px rgba(0, 0, 0, 0.42);
+  }
+  .sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .sheet-title { font-size: 15px; font-weight: 900; }
+  .sheet-sub { font-size: 11.5px; font-weight: 700; color: var(--muted); margin-top: 3px; }
+  .sheet-opts { display: flex; flex-direction: column; gap: 8px; }
+  .share-opt {
+    display: flex; align-items: center; gap: 11px; width: 100%;
+    text-align: left; font-family: inherit; color: var(--ink);
+    border: 1.5px solid var(--line); background: var(--surface-2);
+    border-radius: 14px; padding: 12px; cursor: pointer;
+  }
+  .share-opt:active { transform: scale(0.985); }
+  .share-opt .so-ico {
+    flex: 0 0 auto; width: 38px; height: 38px; border-radius: 12px;
+    display: grid; place-items: center; font-size: 19px;
+    background: var(--turf-soft); border: 1px solid var(--line);
+  }
+  .share-opt .so-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  .share-opt .so-title { font-size: 13.5px; font-weight: 900; }
+  .share-opt .so-desc { font-size: 11px; font-weight: 700; color: var(--muted); }
+  .share-opt .so-go { flex: 0 0 auto; color: var(--muted); font-size: 18px; font-weight: 900; line-height: 1; }
+
   .toast {
     position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom));
     transform: translateX(-50%) translateY(20px);
@@ -805,6 +843,19 @@
     gap: 8px; margin: 0 2px 10px;
   }
   .dues-year-tools .sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dues-year-tools .dyt-right { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  /* 회비내역: 공유하기 */
+  .dues-share-btn {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px;
+    border: 1.5px solid var(--turf); background: var(--turf); color: #fff;
+    font-family: inherit; font-size: 11.5px; font-weight: 900;
+    padding: 5px 11px; border-radius: 999px; cursor: pointer;
+    box-shadow: 0 2px 10px rgba(21, 128, 61, 0.22);
+  }
+  .dues-share-btn:active { transform: scale(0.97); }
+  @media (prefers-color-scheme: dark) {
+    .dues-share-btn { color: #06180d; }
+  }
   .dues-yr-del {
     flex: 0 0 auto; border: 1.5px solid var(--line); background: var(--surface);
     color: var(--muted); font-size: 11px; font-weight: 800; font-family: inherit;
@@ -1760,7 +1811,10 @@ if ('serviceWorker' in navigator) {
     <div class="dues-year-bar" id="duesYearBar"></div>
     <div class="dues-year-tools">
       <div class="sub" id="duesYearSub"></div>
-      <button class="dues-yr-del" id="btnDeleteDuesYear" type="button">연도 삭제</button>
+      <div class="dyt-right">
+        <button class="dues-share-btn" id="btnDuesShare" type="button" aria-haspopup="dialog">📤 공유하기</button>
+        <button class="dues-yr-del" id="btnDeleteDuesYear" type="button">연도 삭제</button>
+      </div>
     </div>
     <div class="inline-form" id="duesAddYearForm">
       <div class="fs-field" style="flex:1 1 84px">
@@ -1973,8 +2027,40 @@ if ('serviceWorker' in navigator) {
     <div class="img-modal-actions">
       <button class="btn-primary" id="btnShareImg" type="button">📤 이미지 공유하기</button>
       <a class="btn-secondary" id="btnSaveImg" download="futsal-poster.png" role="button">💾 이미지 저장</a>
+      <button class="btn-secondary" id="btnKakaoImgShare" type="button" style="display:none">💬 카톡 링크 공유</button>
       <button class="btn-secondary" id="btnCloseImgShare2" type="button">닫기</button>
     </div>
+  </div>
+</div>
+
+<div class="sheet-modal" id="duesShareSheet" role="dialog" aria-modal="true" aria-labelledby="duesShareTitle">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title" id="duesShareTitle">회비내역 공유</div>
+        <div class="sheet-sub" id="duesShareSub">어떤 형식으로 보낼까요?</div>
+      </div>
+      <button class="img-modal-x" id="btnCloseDuesShare" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="sheet-opts">
+      <button class="share-opt" id="btnDuesShareImage" type="button">
+        <span class="so-ico">🖼️</span>
+        <span class="so-main">
+          <span class="so-title">이미지로 공유</span>
+          <span class="so-desc">요약·납부표·지출을 한 장으로 (카톡 단톡방에 바로)</span>
+        </span>
+        <span class="so-go">›</span>
+      </button>
+      <button class="share-opt" id="btnDuesShareExcel" type="button">
+        <span class="so-ico">📊</span>
+        <span class="so-main">
+          <span class="so-title">엑셀(.xlsx)로 공유</span>
+          <span class="so-desc">납부현황·입출금 내역 시트 — 파일로 저장하거나 카톡으로</span>
+        </span>
+        <span class="so-go">›</span>
+      </button>
+    </div>
+    <button class="btn-secondary" id="btnCloseDuesShare2" type="button">닫기</button>
   </div>
 </div>
 
@@ -3913,6 +3999,476 @@ function renderLedgerPosterImage() {
   return cv;
 }
 
+// ===== 풋살 포스터: 회비내역 (요약 · 월별 납부표 · 입출금 내역) =====
+const DUES_W = 600;        // 논리 폭 (canvas 2배 = 1200px)
+const DUES_SCALE = 2;
+const DUES_PAD = 24;
+
+function duesPosterModel() {
+  const year = duesStore.activeYear;
+  const d = (duesStore.years && duesStore.years[year]) || dues || {};
+  const t = duesTotalsFor(d);
+  const teamName = (teamProfile && teamProfile.name && String(teamProfile.name).trim()) || 'FC 풋살 매니저';
+
+  const rows = (Array.isArray(d.members) ? d.members : []).map(mem => {
+    const months = (Array.isArray(mem && mem.months) ? mem.months : []).slice(0, 12);
+    return {
+      name: String((mem && mem.name) || ''),
+      months: months,
+      paid: months.filter(v => v === 'O').length,
+      note: String((mem && mem.note) || '')
+    };
+  });
+
+  const sorted = (Array.isArray(d.entries) ? d.entries : []).slice().sort((a, b) => {
+    if (String(a.date) !== String(b.date)) return String(a.date) < String(b.date) ? 1 : -1;
+    return (Number(b.id) || 0) - (Number(a.id) || 0);
+  });
+  const MAX_ENTRY_ROWS = 8;
+  const entryRows = sorted.slice(0, MAX_ENTRY_ROWS).map(e => ({
+    date: duesDateLabel(e.date),
+    title: String(e.title || ''),
+    amount: Number(e.amount) || 0,
+    type: e.type === 'in' ? 'in' : 'out'
+  }));
+
+  // 계좌·월 회비 줄 (값이 있을 때만 그린다)
+  const acctLine = [String(d.bank || ''), String(d.account || '')].filter(Boolean).join(' ');
+  const fee = Number(d.monthlyFee) || 0;
+  let acctLeftLabel = '', acctLeftValue = '', acctRight = '';
+  if (acctLine) {
+    acctLeftLabel = '회비 계좌';
+    acctLeftValue = acctLine;
+    if (fee) acctRight = '월 ' + fmtWon(fee) + '원';
+  } else if (fee) {
+    acctLeftLabel = '월 회비';
+    acctLeftValue = fmtWon(fee) + '원';
+  }
+  const feeNote = String(d.feeNote || '');
+
+  return {
+    year: year,
+    teamName: teamName,
+    totals: t,
+    rows: rows,
+    entryRows: entryRows,
+    moreEntries: Math.max(0, sorted.length - entryRows.length),
+    acctLeftLabel: acctLeftLabel,
+    acctLeftValue: acctLeftValue,
+    acctRight: acctRight,
+    feeNote: feeNote,
+    hasAcct: !!(acctLeftValue || feeNote)
+  };
+}
+
+// 높이를 측정 없이 확정한다(행 높이 고정) — 글자 겹침 없이 한 번에 그리기 위해
+function duesPosterLayout(m) {
+  const sumTop = 96, sumH = 76;
+  let y = sumTop + sumH + 10;
+  const acctTop = y;
+  const acctH = m.hasAcct ? (m.feeNote ? 44 : 30) : 0;
+  y = acctTop + acctH + (acctH ? 18 : 8);
+  const tableTitleY = y + 12;
+  const tableTop = y + 22;
+  const headH = 28, rowH = 28, footH = 26;
+  const bodyH = Math.max(1, m.rows.length) * rowH;
+  const tableH = headH + bodyH + footH;
+  y = tableTop + tableH + 24;
+  const entryTitleY = y + 12;
+  const listTop = y + 22;
+  const entryRowH = 34;
+  const listCount = Math.max(1, m.entryRows.length + (m.moreEntries ? 1 : 0));
+  const listH = listCount * entryRowH;
+  const fy = listTop + listH + 26;
+  return {
+    sumTop: sumTop, sumH: sumH, acctTop: acctTop, acctH: acctH,
+    tableTitleY: tableTitleY, tableTop: tableTop, headH: headH, rowH: rowH, footH: footH,
+    bodyH: bodyH, tableH: tableH, entryTitleY: entryTitleY,
+    listTop: listTop, entryRowH: entryRowH, listH: listH, fy: fy,
+    height: fy + 34
+  };
+}
+
+// 금액이 길면 카드 폭에 맞게 폰트를 조금씩 줄인다
+function duesFitFont(ctx, text, maxW, weight, size, min) {
+  let fs = size;
+  ctx.font = weight + ' ' + fs + 'px ' + POSTER_FONT;
+  while (ctx.measureText(String(text)).width > maxW && fs > (min || 9)) {
+    fs -= 0.5;
+    ctx.font = weight + ' ' + fs.toFixed(1) + 'px ' + POSTER_FONT;
+  }
+}
+
+function drawDuesPoster(ctx, m, lay) {
+  const PAD = DUES_PAD, CW = DUES_W - PAD * 2, F = POSTER_FONT;
+  const t = m.totals;
+
+  // ---------- 헤더 ----------
+  const badgeW = 34, badgeH = 38;
+  posterJersey(ctx, PAD, 20, badgeW, badgeH, POSTER_VOLT, String(m.teamName).slice(0, 1));
+  const infoX = PAD + badgeW + 12;
+
+  const pillLabel = 'DUES REPORT';
+  ctx.font = '800 9.5px ' + F;
+  const pillW = posterSpacedWidth(ctx, pillLabel, 1.1) + 22;
+  ctx.font = '800 18.5px ' + F;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(posterFit(ctx, m.teamName, Math.max(64, CW - badgeW - 14 - pillW - 10)), infoX, 42);
+  posterPill(ctx, pillLabel, PAD + CW, 31, POSTER_VOLT, '#0A2413', '800 9.5px ' + F, 1.1, 11, 21);
+
+  // 연도 · 요약 (팀명 아래)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(182, 245, 0, 0.8)';
+  ctx.lineWidth = 1.2;
+  posterPath(ctx, infoX + 0.5, 53.5, 9, 9, 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(infoX + 0.5, 56.8);
+  ctx.lineTo(infoX + 9.5, 56.8);
+  ctx.stroke();
+  ctx.restore();
+
+  const subtitle = m.year + '년 회비내역 · ' + m.rows.length + '명 · 납부 ' + t.paid + '칸' +
+    (t.exempt ? ' · 면제 ' + t.exempt + '칸' : '');
+  ctx.font = '600 11.5px ' + F;
+  ctx.fillStyle = 'rgba(226, 240, 231, 0.72)';
+  ctx.fillText(posterFit(ctx, subtitle, CW - (infoX - PAD) - 8), infoX + 15, 62.5);
+
+  // 헤더 구분선
+  const dg = ctx.createLinearGradient(PAD, 0, PAD + CW, 0);
+  dg.addColorStop(0, 'rgba(182, 245, 0, 0.75)');
+  dg.addColorStop(0.5, 'rgba(182, 245, 0, 0.22)');
+  dg.addColorStop(1, 'rgba(255, 255, 255, 0.04)');
+  ctx.strokeStyle = dg;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(PAD, 82);
+  ctx.lineTo(PAD + CW, 82);
+  ctx.stroke();
+
+  // ---------- 요약 카드 3개 ----------
+  const gap = 9;
+  const cardW = (CW - gap * 2) / 3;
+  const cards = [
+    { label: '총 납부(수입)', value: fmtWon(t.income) + '원',
+      sub: '회비 ' + t.paid + '칸' + (t.inCount ? ' + 입금 ' + t.inCount + '건' : ''),
+      accent: POSTER_VOLT, color: '#EAF4EC' },
+    { label: '총 지출', value: fmtWon(t.expense) + '원',
+      sub: t.outCount + '건', accent: '#FBBF24', color: '#EAF4EC' },
+    { label: '현재 잔액', value: fmtWon(t.balance) + '원',
+      sub: t.balance >= 0 ? '흑자' : '적자',
+      accent: t.balance >= 0 ? POSTER_VOLT : '#F87171',
+      color: t.balance >= 0 ? POSTER_VOLT : '#FCA5A5' }
+  ];
+  cards.forEach((c, i) => {
+    const x = PAD + i * (cardW + gap), y = lay.sumTop;
+    posterPath(ctx, x, y, cardW, lay.sumH, 14);
+    const g = ctx.createLinearGradient(x, y, x, y + lay.sumH);
+    g.addColorStop(0, 'rgba(9, 27, 19, 0.97)');
+    g.addColorStop(1, 'rgba(7, 23, 16, 0.95)');
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    posterPath(ctx, x + 12, y + 10, 20, 3, 1.5);
+    ctx.fillStyle = c.accent;
+    ctx.fill();
+
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = '800 9.5px ' + F;
+    ctx.fillStyle = 'rgba(206, 226, 215, 0.66)';
+    ctx.fillText(c.label, x + 12, y + 27);
+
+    duesFitFont(ctx, c.value, cardW - 24, '900', 17, 10.5);
+    ctx.fillStyle = c.color;
+    ctx.fillText(c.value, x + 12, y + 51);
+
+    ctx.font = '700 9px ' + F;
+    ctx.fillStyle = 'rgba(206, 226, 215, 0.5)';
+    ctx.fillText(posterFit(ctx, c.sub, cardW - 24), x + 12, y + 67);
+  });
+
+  // ---------- 계좌 · 월 회비 ----------
+  if (lay.acctH) {
+    const y = lay.acctTop;
+    posterPath(ctx, PAD, y, CW, lay.acctH, 12);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.075)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    const cy = y + 15.5;
+    const label = m.acctLeftLabel || '회비 계좌';
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 9.5px ' + F;
+    ctx.fillStyle = posterRGBA(POSTER_VOLT, 0.9);
+    ctx.fillText(label, PAD + 12, cy);
+    const lw = ctx.measureText(label).width;
+
+    let rightW = 0;
+    if (m.acctRight) {
+      ctx.font = '800 10px ' + F;
+      rightW = ctx.measureText(m.acctRight).width;
+      ctx.textAlign = 'right';
+      ctx.fillStyle = 'rgba(206, 226, 215, 0.7)';
+      ctx.fillText(m.acctRight, PAD + CW - 12, cy);
+      ctx.textAlign = 'start';
+    }
+
+    if (m.acctLeftValue) {
+      ctx.font = '800 11.5px ' + F;
+      ctx.fillStyle = '#F3F9F5';
+      const maxV = CW - 24 - lw - 10 - (rightW ? rightW + 16 : 0);
+      ctx.fillText(posterFit(ctx, m.acctLeftValue, Math.max(40, maxV)), PAD + 12 + lw + 10, cy);
+    }
+
+    if (m.feeNote && lay.acctH > 30) {
+      ctx.font = '700 10px ' + F;
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.88)';
+      ctx.fillText(posterFit(ctx, m.feeNote, CW - 24), PAD + 12, y + 34);
+    }
+  }
+
+  // ---------- 월별 납부 현황 ----------
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'alphabetic';
+  posterSectionTitle(ctx, PAD, lay.tableTitleY, CW, '월별 납부 현황', 'DUES', POSTER_VOLT);
+
+  const colName = 96, colPaid = 50;
+  const colMonth = (CW - colName - colPaid) / 12;
+  const xMonths = PAD + colName;
+  const xPaid = xMonths + colMonth * 12;
+  const centerOf = i => xMonths + (i - 0.5) * colMonth;
+
+  posterPath(ctx, PAD, lay.tableTop, CW, lay.tableH, 14);
+  const cardBg = ctx.createLinearGradient(PAD, lay.tableTop, PAD, lay.tableTop + lay.tableH);
+  cardBg.addColorStop(0, 'rgba(9, 27, 19, 0.97)');
+  cardBg.addColorStop(1, 'rgba(7, 23, 16, 0.95)');
+  ctx.fillStyle = cardBg;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.save();
+  posterPath(ctx, PAD, lay.tableTop, CW, lay.tableH, 14);
+  ctx.clip();
+
+  const hg = ctx.createLinearGradient(PAD, lay.tableTop, PAD + CW, lay.tableTop + lay.headH);
+  hg.addColorStop(0, 'rgba(182, 245, 0, 0.22)');
+  hg.addColorStop(1, 'rgba(182, 245, 0, 0.05)');
+  ctx.fillStyle = hg;
+  ctx.fillRect(PAD, lay.tableTop, CW, lay.headH);
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+  ctx.lineWidth = 1;
+  [xMonths, xPaid].forEach(x => {
+    ctx.beginPath();
+    ctx.moveTo(x, lay.tableTop + 4);
+    ctx.lineTo(x, lay.tableTop + lay.tableH - 4);
+    ctx.stroke();
+  });
+
+  const hy = lay.tableTop + lay.headH / 2 + 0.5;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'start';
+  ctx.font = '800 9.5px ' + F;
+  ctx.fillStyle = 'rgba(234, 244, 236, 0.92)';
+  ctx.fillText('이름', PAD + 12, hy);
+  ctx.textAlign = 'center';
+  ctx.font = '800 8.8px ' + F;
+  ctx.fillStyle = 'rgba(234, 244, 236, 0.84)';
+  for (let i = 1; i <= 12; i++) ctx.fillText(String(i), centerOf(i), hy);
+  ctx.font = '800 9px ' + F;
+  ctx.fillStyle = POSTER_VOLT;
+  ctx.fillText('납부', xPaid + colPaid / 2, hy);
+
+  const bodyTop = lay.tableTop + lay.headH;
+  if (!m.rows.length) {
+    ctx.textAlign = 'start';
+    ctx.font = '600 11px ' + F;
+    ctx.fillStyle = 'rgba(230, 242, 235, 0.5)';
+    ctx.fillText('아직 등록된 팀원이 없어요', PAD + 12, bodyTop + lay.rowH / 2);
+  }
+
+  m.rows.forEach((r, ri) => {
+    const top = bodyTop + ri * lay.rowH;
+    const cy = top + lay.rowH / 2 + 0.5;
+    if (ri % 2 === 1) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.028)';
+      ctx.fillRect(PAD + 1, top, CW - 2, lay.rowH);
+    }
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(PAD + 1, top);
+    ctx.lineTo(PAD + CW - 1, top);
+    ctx.stroke();
+
+    ctx.textAlign = 'start';
+    ctx.font = '700 11px ' + F;
+    ctx.fillStyle = '#F3F9F5';
+    ctx.fillText(posterFit(ctx, r.name, colName - 16), PAD + 12, cy);
+
+    ctx.textAlign = 'center';
+    ctx.font = '800 9.6px ' + F;
+    for (let i = 0; i < 12; i++) {
+      const v = r.months[i] || '';
+      if (!v) {
+        ctx.fillStyle = 'rgba(206, 226, 215, 0.24)';
+        ctx.fillText('·', centerOf(i + 1), cy);
+      } else if (v === 'O') {
+        ctx.fillStyle = POSTER_VOLT;
+        ctx.fillText('O', centerOf(i + 1), cy);
+      } else if (v === '면제') {
+        ctx.fillStyle = '#FBBF24';
+        ctx.fillText('면', centerOf(i + 1), cy);
+      } else {
+        ctx.fillStyle = 'rgba(156, 175, 163, 0.9)';
+        ctx.fillText('결', centerOf(i + 1), cy);
+      }
+    }
+
+    ctx.font = '800 10px ' + F;
+    ctx.fillStyle = r.paid > 0 ? '#FFFFFF' : 'rgba(206, 226, 215, 0.35)';
+    ctx.fillText(r.paid + '/12', xPaid + colPaid / 2, cy);
+  });
+
+  // 월별 합계 밴드
+  const footTop = bodyTop + lay.bodyH;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+  ctx.fillRect(PAD, footTop, CW, lay.footH);
+  const fy2 = footTop + lay.footH / 2 + 0.5;
+  ctx.textAlign = 'start';
+  ctx.font = '800 9px ' + F;
+  ctx.fillStyle = 'rgba(206, 226, 215, 0.7)';
+  ctx.fillText('월 납부', PAD + 12, fy2);
+  ctx.textAlign = 'center';
+  ctx.font = '800 9.2px ' + F;
+  for (let i = 0; i < 12; i++) {
+    const c = t.paidByMonth[i] || 0;
+    ctx.fillStyle = c ? 'rgba(182, 245, 0, 0.86)' : 'rgba(206, 226, 215, 0.28)';
+    ctx.fillText(c ? String(c) : '–', centerOf(i + 1), fy2);
+  }
+  ctx.fillStyle = 'rgba(182, 245, 0, 0.9)';
+  ctx.fillText('총 ' + t.paid + '칸', xPaid + colPaid / 2, fy2);
+  ctx.restore();
+
+  // ---------- 입출금 내역 ----------
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'alphabetic';
+  posterSectionTitle(ctx, PAD, lay.entryTitleY, CW, '입출금 내역',
+    m.entryRows.length ? '최근 ' + m.entryRows.length + '건' : '내역 없음', '#FBBF24');
+
+  posterPath(ctx, PAD, lay.listTop, CW, lay.listH, 14);
+  const listBg = ctx.createLinearGradient(PAD, lay.listTop, PAD, lay.listTop + lay.listH);
+  listBg.addColorStop(0, 'rgba(9, 27, 19, 0.97)');
+  listBg.addColorStop(1, 'rgba(7, 23, 16, 0.95)');
+  ctx.fillStyle = listBg;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.save();
+  posterPath(ctx, PAD, lay.listTop, CW, lay.listH, 14);
+  ctx.clip();
+  ctx.textBaseline = 'middle';
+
+  const allRows = m.entryRows.slice();
+  if (m.moreEntries) allRows.push({ date: '', title: '외 ' + m.moreEntries + '건 더 있어요', amount: 0, type: 'more' });
+  if (!allRows.length) allRows.push({ date: '', title: '아직 등록된 내역이 없어요', amount: 0, type: 'empty' });
+
+  allRows.forEach((e, i) => {
+    const top = lay.listTop + i * lay.entryRowH;
+    const cy = top + lay.entryRowH / 2 + 0.5;
+    if (i % 2 === 1) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.028)';
+      ctx.fillRect(PAD + 1, top, CW - 2, lay.entryRowH);
+    }
+    if (i > 0) {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(PAD + 1, top);
+      ctx.lineTo(PAD + CW - 1, top);
+      ctx.stroke();
+    }
+
+    if (e.type === 'empty' || e.type === 'more') {
+      ctx.textAlign = 'start';
+      ctx.font = '700 10.5px ' + F;
+      ctx.fillStyle = 'rgba(206, 226, 215, 0.55)';
+      ctx.fillText(posterFit(ctx, e.title, CW - 24), PAD + 12, cy);
+      return;
+    }
+
+    ctx.textAlign = 'start';
+    ctx.font = '800 9.5px ' + F;
+    ctx.fillStyle = 'rgba(206, 226, 215, 0.55)';
+    ctx.fillText(e.date, PAD + 12, cy);
+
+    const isIn = e.type === 'in';
+    const amtText = (isIn ? '+' : '−') + fmtWon(Math.abs(e.amount)) + '원';
+    ctx.font = '800 10px ' + F;
+    const amtW = ctx.measureText(amtText).width;
+    ctx.textAlign = 'right';
+    ctx.fillStyle = isIn ? posterRGBA(POSTER_VOLT, 0.95) : 'rgba(251, 191, 36, 0.92)';
+    ctx.fillText(amtText, PAD + CW - 14, cy);
+
+    ctx.textAlign = 'start';
+    ctx.font = '700 10.5px ' + F;
+    ctx.fillStyle = 'rgba(243, 249, 245, 0.9)';
+    const titleMax = CW - 24 - 52 - (amtW + 12);
+    ctx.fillText(posterFit(ctx, e.title, Math.max(30, titleMax)), PAD + 12 + 50, cy);
+  });
+  ctx.restore();
+
+  // ---------- 푸터 ----------
+  const fy = lay.fy;
+  const fg = ctx.createLinearGradient(PAD, 0, PAD + CW, 0);
+  fg.addColorStop(0, 'rgba(182, 245, 0, 0.45)');
+  fg.addColorStop(1, 'rgba(255, 255, 255, 0.04)');
+  ctx.strokeStyle = fg;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(PAD, fy);
+  ctx.lineTo(PAD + CW, fy);
+  ctx.stroke();
+
+  posterBall(ctx, PAD + 5, fy + 15, 5.2);
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = '700 9.5px ' + F;
+  ctx.fillStyle = 'rgba(206, 226, 215, 0.6)';
+  ctx.fillText(posterFit(ctx, m.teamName + ' · FUTSAL TEAM MANAGER', CW - 90), PAD + 16, fy + 19);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(206, 226, 215, 0.4)';
+  ctx.fillText(String(m.year) + ' DUES', PAD + CW, fy + 19);
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'alphabetic';
+}
+
+function renderDuesPosterImage() {
+  const m = duesPosterModel();
+  const lay = duesPosterLayout(m);
+  const cv = document.createElement('canvas');
+  cv.width = DUES_W * DUES_SCALE;
+  cv.height = lay.height * DUES_SCALE;
+  const ctx = cv.getContext('2d');
+  ctx.save();
+  ctx.scale(DUES_SCALE, DUES_SCALE);
+  paintPosterBackground(ctx, DUES_W, lay.height);
+  drawDuesPoster(ctx, m, lay);
+  ctx.restore();
+  return cv;
+}
+
 let posterCanvas = null;
 let posterBlob = null;
 let posterBlobUrl = null;
@@ -3937,7 +4493,8 @@ function openPosterModal(kind) {
 
   let cv;
   try {
-    cv = kind === 'ledger' ? renderLedgerPosterImage() : renderPosterImage(kind);
+    cv = kind === 'ledger' ? renderLedgerPosterImage()
+      : (kind === 'dues' ? renderDuesPosterImage() : renderPosterImage(kind));
   } catch (err) {
     console.warn('[poster] render failed', err);
     toast('포스터를 만들지 못했어요');
@@ -3948,18 +4505,33 @@ function openPosterModal(kind) {
   posterBlob = null;
   if (posterBlobUrl) { try { URL.revokeObjectURL(posterBlobUrl); } catch (e) {} posterBlobUrl = null; }
   const stamp = posterStamp();
+  const duesYear = duesStore.activeYear;
   const titleText = kind === 'teams'
     ? '팀 구성 포스터'
-    : (kind === 'ledger' ? (ledgerPosterMonth ? ledgerPosterMonth + '월 출석부 포스터' : '출석부 포스터') : '명단 포스터');
+    : (kind === 'ledger' ? (ledgerPosterMonth ? ledgerPosterMonth + '월 출석부 포스터' : '출석부 포스터')
+      : (kind === 'dues' ? duesYear + '년 회비내역 카드' : '명단 포스터'));
   posterFileName = kind === 'ledger'
     ? 'futsal-ledger-' + (ledgerPosterYear || lgYear) + (ledgerPosterMonth ? '-' + String(ledgerPosterMonth).padStart(2, '0') : '') + '.png'
-    : 'futsal-' + (kind === 'teams' ? 'teams' : 'roster') + '-' + stamp + '.png';
-  posterShareText = kind === 'ledger' ? '풋살 출석부' : '풋살 매치데이 포스터';
+    : (kind === 'dues'
+      ? 'futsal-dues-' + duesYear + '-' + stamp + '.png'
+      : 'futsal-' + (kind === 'teams' ? 'teams' : 'roster') + '-' + stamp + '.png');
+  if (kind === 'dues') {
+    const td = duesTotalsFor(duesStore.years[duesYear] || dues);
+    const teamTitle = (teamProfile && teamProfile.name) ? teamProfile.name : '풋살팀 매니저';
+    posterShareText = '[' + teamTitle + '] ' + duesYear + '년 회비내역\n' +
+      '총 납부 ' + fmtWon(td.income) + '원 · 총 지출 ' + fmtWon(td.expense) + '원 · 잔액 ' + fmtWon(td.balance) + '원';
+  } else {
+    posterShareText = kind === 'ledger' ? '풋살 출석부' : '풋살 매치데이 포스터';
+  }
 
   const img = document.getElementById('sharePosterImg');
   img.src = cv.toDataURL('image/png');
   img.alt = titleText;
   document.getElementById('imgShareTitle').textContent = titleText;
+
+  // 카톡 링크 공유는 회비내역에서만 보인다(다른 포스터는 기존 이미지 공유만)
+  const kBtn = document.getElementById('btnKakaoImgShare');
+  if (kBtn) kBtn.style.display = kind === 'dues' ? '' : 'none';
 
   const saveLink = document.getElementById('btnSaveImg');
   saveLink.removeAttribute('href');
@@ -4019,8 +4591,238 @@ document.getElementById('imgShareModal').addEventListener('click', (e) => {
   if (e.target && e.target.id === 'imgShareModal') closePosterModal();
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closePosterModal();
+  if (e.key === 'Escape') { closePosterModal(); closeDuesShareSheet(); }
 });
+
+/* ============================================================
+   회비내역 공유 — 「🖼️ 이미지로 공유」 · 「📊 엑셀(.xlsx)로 공유」 선택
+   ============================================================ */
+function openDuesShareSheet() {
+  const sheet = document.getElementById('duesShareSheet');
+  if (!sheet) return;
+  const sub = document.getElementById('duesShareSub');
+  if (sub) {
+    const cnt = Array.isArray(dues.members) ? dues.members.length : 0;
+    sub.textContent = duesStore.activeYear + '년 회비내역(' + cnt + '명)을 어떤 형식으로 보낼까요?';
+  }
+  sheet.classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeDuesShareSheet() {
+  const sheet = document.getElementById('duesShareSheet');
+  if (!sheet || !sheet.classList.contains('open')) return;
+  sheet.classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+// 카톡 링크 공유: 회비 요약 텍스트 + 팀 링크 (카톡 SDK 실패 시 OS 공유 시트 → 클립보드)
+function duesShareSummaryText() {
+  const year = duesStore.activeYear;
+  const d = duesStore.years[year] || dues || {};
+  const t = duesTotalsFor(d);
+  const teamTitle = (teamProfile && teamProfile.name) ? teamProfile.name : '풋살팀 매니저';
+  const lines = [
+    '[' + teamTitle + '] ' + year + '년 회비내역',
+    '총 납부 ' + fmtWon(t.income) + '원 · 총 지출 ' + fmtWon(t.expense) + '원',
+    '현재 잔액 ' + fmtWon(t.balance) + '원'
+  ];
+  if (t.carryover) lines.push('이월금 ' + fmtWon(t.carryover) + '원');
+  const acct = [String(d.bank || ''), String(d.account || '')].filter(Boolean).join(' ');
+  if (acct) lines.push('입금 계좌 ' + acct);
+  if (d.feeNote) lines.push(String(d.feeNote));
+  return lines.join('\n');
+}
+
+function duesTeamLink() {
+  try {
+    if (typeof teamRoomId !== 'undefined' && teamRoomId) return getInviteUrl();
+  } catch (e) {}
+  return SITE_URL;
+}
+
+async function shareDuesViaKakao() {
+  const year = duesStore.activeYear;
+  const teamTitle = (teamProfile && teamProfile.name) ? teamProfile.name : '풋살팀 매니저';
+  const text = duesShareSummaryText();
+  const link = duesTeamLink();
+
+  if (window.Kakao && window.Kakao.isInitialized() && window.Kakao.Share) {
+    try {
+      await window.Kakao.Share.sendDefault({
+        objectType: 'text',
+        text: text.length > 195 ? text.slice(0, 194) + '…' : text,
+        link: { mobileWebUrl: link, webUrl: SITE_URL }
+      });
+      toast('카카오톡 공유 창을 열었어요');
+      return;
+    } catch (err) {
+      console.warn('[dues] kakao share failed', err);
+    }
+  }
+
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: teamTitle + ' ' + year + '년 회비내역', text: text + '\n' + link });
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      console.warn('[dues] text share failed', err);
+    }
+  }
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text + '\n' + link)
+      .then(() => toast('회비 요약을 복사했어요 — 카톡에 붙여넣어 주세요'))
+      .catch(() => toast('회비 요약을 공유하지 못했어요'));
+    return;
+  }
+  toast('이 브라우저는 공유를 지원하지 않아요');
+}
+
+// 회비내역 엑셀 (연도별 납부현황 · 입출금 내역)
+function buildDuesWorkbook(yearData, year) {
+  const d = yearData || {};
+  const t = duesTotalsFor(d);
+  const teamTitle = (teamProfile && teamProfile.name) ? teamProfile.name : '풋살팀 매니저';
+  const membersArr = Array.isArray(d.members) ? d.members : [];
+  const acct = [String(d.bank || ''), String(d.account || '')].filter(Boolean).join(' ');
+
+  const rows = [];
+  rows.push([teamTitle + ' ' + year + '년 회비내역']);
+  rows.push([]);
+  rows.push(['총 납부(수입)', t.income, '총 지출', t.expense, '현재 잔액', t.balance]);
+  rows.push(['회비 수입', t.feeIncome, '기타 입금', t.extraIn, '이월금', t.carryover]);
+  rows.push(['월 회비', Number(d.monthlyFee) || 0, '인원', membersArr.length]);
+  rows.push(['입금 계좌', acct || '-']);
+  rows.push(['안내 문구', d.feeNote || '']);
+  rows.push([]);
+
+  const header = ['이름'];
+  for (let m = 1; m <= 12; m++) header.push(m + '월');
+  header.push('납부', '면제', '결장', '미납', '비고');
+  rows.push(header);
+
+  membersArr.forEach(mem => {
+    const months = (Array.isArray(mem && mem.months) ? mem.months : []).slice(0, 12);
+    const paid = months.filter(v => v === 'O').length;
+    const exempt = months.filter(v => v === '면제').length;
+    const absent = months.filter(v => v === '결장').length;
+    const r = [String((mem && mem.name) || '')];
+    for (let i = 0; i < 12; i++) {
+      const v = months[i] || '';
+      r.push(v === 'O' || v === '면제' || v === '결장' ? v : '');
+    }
+    r.push(paid, exempt, absent, Math.max(0, 12 - paid - exempt - absent), String((mem && mem.note) || ''));
+    rows.push(r);
+  });
+
+  const foot = ['월 납부'];
+  for (let i = 0; i < 12; i++) foot.push(t.paidByMonth[i] || 0);
+  foot.push('총 ' + t.paid + '칸');
+  rows.push(foot);
+
+  const ws = window.XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{ wch: 14 }].concat(
+    Array.from({ length: 12 }, () => ({ wch: 5 })),
+    [{ wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 20 }]
+  );
+
+  const entries = (Array.isArray(d.entries) ? d.entries : []).slice().sort((a, b) => {
+    if (String(a.date) !== String(b.date)) return String(a.date) < String(b.date) ? -1 : 1;
+    return (Number(a.id) || 0) - (Number(b.id) || 0);
+  });
+  const eRows = [['날짜', '구분', '내용', '금액(원)']];
+  entries.forEach(e => {
+    eRows.push([
+      String(e.date || ''),
+      e.type === 'in' ? '입금' : '지출',
+      String(e.title || ''),
+      Math.abs(Number(e.amount) || 0)
+    ]);
+  });
+  eRows.push([]);
+  eRows.push(['', '합계', '입금', t.extraIn]);
+  eRows.push(['', '', '지출', t.expense]);
+  const ws2 = window.XLSX.utils.aoa_to_sheet(eRows);
+  ws2['!cols'] = [{ wch: 12 }, { wch: 8 }, { wch: 30 }, { wch: 14 }];
+
+  const wb = window.XLSX.utils.book_new();
+  window.XLSX.utils.book_append_sheet(wb, ws, '연도별 납부현황');
+  window.XLSX.utils.book_append_sheet(wb, ws2, '입출금 내역');
+  return wb;
+}
+
+async function shareDuesExcel() {
+  if (!window.XLSX) { toast('엑셀 라이브러리를 불러오는 중이에요'); return; }
+  const year = duesStore.activeYear;
+  let wb;
+  try {
+    wb = buildDuesWorkbook(duesStore.years[year] || dues, year);
+  } catch (err) {
+    console.warn('[dues] xlsx build failed', err);
+    toast('엑셀 파일을 만들지 못했어요');
+    return;
+  }
+
+  const fileName = '회비내역_' + year + '년.xlsx';
+  const MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  const shareText = (teamProfile && teamProfile.name ? teamProfile.name : '풋살팀') + ' ' + year + '년 회비내역입니다.';
+
+  let blob = null;
+  try {
+    const buf = window.XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    blob = new Blob([buf], { type: MIME });
+  } catch (err) {
+    console.warn('[dues] xlsx buffer failed', err);
+  }
+
+  if (blob && navigator.canShare) {
+    let canShareFile = false;
+    try {
+      const file = new File([blob], fileName, { type: MIME });
+      canShareFile = navigator.canShare({ files: [file] });
+    } catch (err) {
+      canShareFile = false;
+    }
+    if (canShareFile) {
+      try {
+        const file = new File([blob], fileName, { type: MIME });
+        await navigator.share({ files: [file], title: fileName, text: shareText });
+        closeDuesShareSheet();
+        toast('엑셀 파일을 공유 창으로 넘겼어요');
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        console.warn('[dues] xlsx share failed', err);
+      }
+    }
+  }
+
+  // PC처럼 파일 공유가 안 되는 곳: 바로 다운로드
+  try {
+    window.XLSX.writeFile(wb, fileName);
+  } catch (err) {
+    console.warn('[dues] xlsx write failed', err);
+    toast('엑셀 파일을 저장하지 못했어요');
+    return;
+  }
+  closeDuesShareSheet();
+  toast('엑셀 파일을 내려받았어요 — 카톡에 파일로 첨부해 주세요');
+}
+
+document.getElementById('btnDuesShare').addEventListener('click', openDuesShareSheet);
+document.getElementById('btnCloseDuesShare').addEventListener('click', closeDuesShareSheet);
+document.getElementById('btnCloseDuesShare2').addEventListener('click', closeDuesShareSheet);
+document.getElementById('duesShareSheet').addEventListener('click', (e) => {
+  if (e.target && e.target.id === 'duesShareSheet') closeDuesShareSheet();
+});
+document.getElementById('btnDuesShareImage').addEventListener('click', () => {
+  closeDuesShareSheet();
+  openPosterModal('dues');
+});
+document.getElementById('btnDuesShareExcel').addEventListener('click', () => { shareDuesExcel(); });
+document.getElementById('btnKakaoImgShare').addEventListener('click', shareDuesViaKakao);
 
 function switchTab(tabName) {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
