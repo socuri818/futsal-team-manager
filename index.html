@@ -2201,11 +2201,16 @@ let lastAppliedUpdatedAt = 0;
 let serverSnapshotSeen = false;
 // 아직 서버에 올리지 못한 수정(필드 이름 → true). 기기를 닫아도 남도록 localStorage에 보관한다.
 const DIRTY_KEY = 'futsal_pending_v3';
+const DIRTY_ROOM_KEY = 'futsal_pending_room_v3';
 let localDirty = (function () {
   try {
     const raw = localStorage.getItem(DIRTY_KEY);
     const obj = raw ? JSON.parse(raw) : null;
-    return (obj && typeof obj === 'object') ? obj : {};
+    const rec = (obj && typeof obj === 'object') ? obj : {};
+    // 다른 팀에 남은 미전송 표시는 버린다(팀이 섞이지 않도록)
+    const room = localStorage.getItem(DIRTY_ROOM_KEY);
+    if (room && room !== teamRoomId) return {};
+    return rec;
   } catch (e) { return {}; }
 })();
 let pushInFlight = false;
@@ -2289,7 +2294,15 @@ const SYNC_FIELD_OF_KEY = {
   futsal_dues_v3: 'dues'
 };
 function persistDirty() {
-  try { localStorage.setItem(DIRTY_KEY, JSON.stringify(localDirty)); } catch (e) {}
+  try {
+    if (Object.keys(localDirty).length) {
+      localStorage.setItem(DIRTY_KEY, JSON.stringify(localDirty));
+      localStorage.setItem(DIRTY_ROOM_KEY, teamRoomId);
+    } else {
+      localStorage.removeItem(DIRTY_KEY);
+      localStorage.removeItem(DIRTY_ROOM_KEY);
+    }
+  } catch (e) {}
 }
 function markDirty(key) {
   const field = SYNC_FIELD_OF_KEY[key];
@@ -2574,6 +2587,11 @@ function attachTeamSync(roomId) {
   lastAppliedUpdatedAt = 0;
   // 저장해 둔 '원점'이 다른 팀 것이면 버린다(같은 팀이면 재시작 후 3-way 병합 기준으로 쓴다)
   if (!originState || originState.__room !== roomId) resetOrigin();
+  // 다른 팀에 남은 미전송 수정이 있으면 버린다
+  try {
+    const dirtyRoom = localStorage.getItem(DIRTY_ROOM_KEY);
+    if (dirtyRoom && dirtyRoom !== roomId) clearDirty();
+  } catch (e) {}
   teamDocUnsub = teamDocRef.onSnapshot({ includeMetadataChanges: true }, snap => {
     const md = snap.metadata || {};
     if (md.hasPendingWrites) return; // 내가 방금 쓴 값의 로컬 에코
