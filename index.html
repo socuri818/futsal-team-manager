@@ -4356,8 +4356,30 @@ function drawDuesPoster(ctx, m, lay) {
     ctx.fillText(c ? String(c) : '–', centerOf(i + 1), fy2);
   }
   ctx.fillStyle = 'rgba(182, 245, 0, 0.9)';
-  ctx.fillText('총 ' + t.paid + '칸', xPaid + colPaid / 2, fy2);
+  ctx.textAlign = 'right';
+  const totalText = '총 ' + t.paid + '칸';
+  duesFitFont(ctx, totalText, colPaid - 12, '800', 9.2, 7);
+  ctx.fillStyle = 'rgba(182, 245, 0, 0.9)';
+  ctx.fillText(totalText, PAD + CW - 10, fy2);
   ctx.restore();
+
+  // 범례 (납부 · 미납 · 면제 · 결장)
+  const legendY = lay.tableTop + lay.tableH + 14;
+  let lx = PAD + 2;
+  const legend = [
+    { t: 'O', c: POSTER_VOLT }, { t: ' 납부    ', c: 'rgba(206, 226, 215, 0.5)' },
+    { t: '·', c: 'rgba(206, 226, 215, 0.5)' }, { t: ' 미납    ', c: 'rgba(206, 226, 215, 0.5)' },
+    { t: '면', c: '#FBBF24' }, { t: ' 면제    ', c: 'rgba(206, 226, 215, 0.5)' },
+    { t: '결', c: 'rgba(156, 175, 163, 0.95)' }, { t: ' 결장', c: 'rgba(206, 226, 215, 0.5)' }
+  ];
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = '800 9px ' + F;
+  legend.forEach(seg => {
+    ctx.fillStyle = seg.c;
+    ctx.fillText(seg.t, lx, legendY);
+    lx += ctx.measureText(seg.t).width;
+  });
 
   // ---------- 입출금 내역 ----------
   ctx.textAlign = 'start';
