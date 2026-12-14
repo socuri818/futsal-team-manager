@@ -763,6 +763,17 @@
   .dues-edit .btn-primary { padding: 7px 11px; font-size: 12px; }
   .dues-edit .del-btn { padding: 7px 9px; font-size: 12px; color: var(--red); }
 
+  /* 회비내역: 명단(정회원)과 회비 명단이 어긋났을 때 나오는 동기화 안내 */
+  .dues-sync {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-top: 9px; padding: 8px 10px;
+    border: 1.5px dashed var(--turf); border-radius: 11px;
+    background: var(--turf-soft);
+  }
+  .dues-sync .ds-txt { font-size: 11.5px; font-weight: 800; color: var(--turf); min-width: 0; }
+  .dues-sync .ds-txt b { color: var(--ink); }
+  .dues-sync .pill-btn { padding: 6px 10px; font-size: 11.5px; background: var(--surface); }
+
   /* 회비내역: 연도 전환 pill 바 */
   .dues-year-bar {
     display: flex; gap: 6px; overflow-x: auto; min-width: 0;
@@ -1877,6 +1888,10 @@ if ('serviceWorker' in navigator) {
       </div>
       <div id="duesEditBox"></div>
       <div class="sub" id="duesMemberCount" style="margin-top:8px"></div>
+      <div class="dues-sync" id="duesSyncHint" style="display:none">
+        <span class="ds-txt" id="duesSyncText"></span>
+        <button class="pill-btn" id="btnDuesSyncRoster" type="button">명단에서 추가</button>
+      </div>
     </div>
 
     <div class="card">
@@ -5368,11 +5383,13 @@ document.getElementById('btnApplyRoster').addEventListener('click', () => {
   }));
   save('futsal_members_v3', members);
   teams = [];
+  // 회비내역 탭에도 같은 이름이 깔리게 한다 — 기존 납부 기록은 그대로 두고 없는 이름만 추가
+  const duesAdded = duesAddMissingMembers(names);
   document.getElementById('rosterOcrBox').classList.remove('open');
   document.getElementById('rosterOcrStatus').style.display = 'none';
   renderAll();
   document.getElementById('teamSetupCard').classList.remove('open');
-  toast(names.length + '명의 팀원을 세팅했어요!');
+  toast(names.length + '명의 팀원을 세팅했어요!' + (duesAdded.length ? ' 회비 명단에도 ' + duesAdded.length + '명 추가' : ''));
 });
 
 
@@ -5760,6 +5777,49 @@ function persistDues() {
   save('futsal_dues_v3', duesStore);
 }
 
+/* ── 명단 → 회비 명단 자동 세팅 ───────────────────────────────
+   "우리 팀 등록"으로 명단을 올리면 지금 보고 있는 연도(activeYear)의 회비 명단에도
+   같은 이름이 자동으로 들어간다. 이미 회비 명단에 있는 이름은 손대지 않는다
+   (월별 납부 칸·비고·완납 표시 그대로 보존). 없는 이름만 12개월 미납·비고 없음으로 추가한다. */
+const DUES_EMPTY_MONTHS = ['', '', '', '', '', '', '', '', '', '', '', ''];
+
+// 이름 비교용 키 — 앞뒤 공백과 중복 공백만 정리한다
+function duesNameKey(name) {
+  return String(name == null ? '' : name).replace(/\s+/g, ' ').trim();
+}
+
+// 회비 명단에 아직 없는 이름만 (입력 순서 유지, 같은 이름 중복 없이)
+function duesMissingNames(names) {
+  if (!dues || !Array.isArray(dues.members)) return [];
+  const have = new Set(dues.members.map(m => duesNameKey(m && m.name)).filter(Boolean));
+  const out = [];
+  (names || []).forEach(raw => {
+    const name = duesNameKey(raw);
+    if (!name || have.has(name)) return;
+    have.add(name);
+    out.push(name);
+  });
+  return out;
+}
+
+// 없는 이름만 12개월 미납으로 추가한다. 추가한 이름 목록을 돌려준다.
+function duesAddMissingMembers(names) {
+  const add = duesMissingNames(names);
+  if (!add.length) return add;
+  if (!Array.isArray(dues.members)) dues.members = [];
+  let nextId = dues.members.reduce((mx, m) => Math.max(mx, Number(m && m.id) || 0), 0) + 1;
+  add.forEach(name => {
+    dues.members.push({ id: nextId++, name: name, months: DUES_EMPTY_MONTHS.slice(), note: '' });
+  });
+  persistDues();
+  return add;
+}
+
+// 지금 명단(정회원)에 있지만 회비 명단에는 없는 이름
+function duesRosterMissingNames() {
+  return duesMissingNames((members || []).filter(m => m && !m.guest).map(m => m.name));
+}
+
 function duesTotalsFor(d) {
   const src = d || {};
   const members = Array.isArray(src.members) ? src.members : [];
@@ -6124,7 +6184,27 @@ function renderDues() {
   renderDuesTable();
   renderDuesEntries();
   renderDuesBulk();
+  renderDuesSyncHint();
 }
+
+// 명단에는 있는데 이 해 회비 명단에 없는 사람이 있으면 추가 버튼을 보여 준다
+function renderDuesSyncHint() {
+  const box = document.getElementById('duesSyncHint');
+  if (!box) return;
+  const missing = duesRosterMissingNames();
+  if (!missing.length) { box.style.display = 'none'; return; }
+  const txt = document.getElementById('duesSyncText');
+  txt.innerHTML = '명단에 있는 <b>' + missing.length + '명</b>이 회비 명단에 없어요' +
+    (missing.length <= 3 ? ' (' + missing.map(escHtml).join(', ') + ')' : '');
+  box.style.display = 'flex';
+}
+
+document.getElementById('btnDuesSyncRoster').addEventListener('click', () => {
+  const added = duesAddMissingMembers(duesRosterMissingNames());
+  if (!added.length) { toast('회비 명단에 이미 모든 팀원이 들어 있어요'); renderDues(); return; }
+  renderDues();
+  toast('명단에서 ' + added.length + '명을 회비 명단에 추가했어요 (기존 납부 기록은 그대로)');
+});
 
 // ── 요약 금액 직접 조정 (총 납부·총 지출·현재 잔액을 원하는 금액으로 맞추기) ──
 const DUES_ADJ_META = {
